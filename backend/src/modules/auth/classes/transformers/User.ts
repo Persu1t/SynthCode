@@ -31,10 +31,10 @@ class User implements IUser {
   isBlocked: boolean;
 
   @Expose()
-  otpHash: string | null;
+  otpHash?: string | null;
 
   @Expose()
-  otpExpiry: Date | null;
+  otpExpiry?: Date | null;
 
   @Expose()
   createdAt?: Date;

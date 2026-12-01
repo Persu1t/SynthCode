@@ -15,8 +15,8 @@ export interface IUser {
   verified: boolean;
   role: UserRole;
   isBlocked: boolean;
-  otpHash: string | null;
-  otpExpiry:Date | null;
+  otpHash?: string | null;
+  otpExpiry?:Date | null;
 }
 
 export interface AuthSessionRecord {
