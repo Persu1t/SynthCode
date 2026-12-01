@@ -16,11 +16,6 @@ services:
     ports:
       - "4000:4000"
 
-  ai:
-    build: ./ai
-    ports:
-      - "8000:8000"
-
   frontend:
     build: ./frontend
     depends_on:
