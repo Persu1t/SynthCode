@@ -6,4 +6,5 @@ export const GLOBAL_TYPES = {
   dbName: Symbol.for('dbName'),
   UserRepository: Symbol.for('UserRepository'),
   AuthRepository: Symbol.for('AuthRepository'),
+  configService: Symbol.for('configService'),
 };

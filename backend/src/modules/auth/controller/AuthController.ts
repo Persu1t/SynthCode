@@ -61,7 +61,7 @@ export class AuthController {
   @ResponseSchema(AuthErrorResponseDto, { statusCode: 400, description: 'Account already verified or unavailable' })
   @ResponseSchema(AuthErrorResponseDto, { statusCode: 401, description: 'Verification token invalid, expired, or already used' })
   verifyEmail(@Body() body: VerifyEmailDto) {
-    return this.authService.verifyEmail(body.token);
+    return this.authService.verifyEmail(body.email, body.otp);
   }
 
   @Post('/resend-verification')
@@ -75,7 +75,7 @@ export class AuthController {
   })
   @ResponseSchema(MessageResponseDto, { statusCode: 200, description: 'Generic response to prevent account enumeration' })
   resendVerification(@Body() body: ResendVerificationDto) {
-    return this.authService.resendVerification(body.email);
+    return this.authService.resendOtp(body.email);
   }
 
   @Post('/login')
@@ -123,19 +123,19 @@ export class AuthController {
     return this.authService.logout(body.refreshToken);
   }
 
-  @Post('/forgot-password')
-  @OpenAPI({
-    summary: 'Request a password reset',
-    description: 'Queues a password-reset message for an eligible account. The response does not reveal account existence.',
-    requestBody: {
-      required: true,
-      content: { 'application/json': { schema: { $ref: '#/components/schemas/ForgotPasswordDto' } } },
-    },
-  })
-  @ResponseSchema(MessageResponseDto, { statusCode: 200, description: 'Generic response to prevent account enumeration' })
-  forgotPassword(@Body() body: ForgotPasswordDto) {
-    return this.authService.forgotPassword(body.email);
-  }
+  // @Post('/forgot-password')
+  // @OpenAPI({
+  //   summary: 'Request a password reset',
+  //   description: 'Queues a password-reset message for an eligible account. The response does not reveal account existence.',
+  //   requestBody: {
+  //     required: true,
+  //     content: { 'application/json': { schema: { $ref: '#/components/schemas/ForgotPasswordDto' } } },
+  //   },
+  // })
+  // @ResponseSchema(MessageResponseDto, { statusCode: 200, description: 'Generic response to prevent account enumeration' })
+  // forgotPassword(@Body() body: ForgotPasswordDto) {
+  //   return this.authService.forgotPassword(body.email);
+  // }
 
   @Post('/reset-password')
   @OpenAPI({

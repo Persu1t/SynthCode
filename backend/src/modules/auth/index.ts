@@ -9,3 +9,4 @@ export const authContainerModules: ContainerModule[] = [authContainerModule];
 export * from './interfaces/IAuthService.js';
 export * from './classes/validators/AuthValidators.js';
 export * from './service/AuthService.js';
+export * from './service/EmailService.js';

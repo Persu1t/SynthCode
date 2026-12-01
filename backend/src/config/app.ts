@@ -23,4 +23,21 @@ export const appConfig = {
   module: (process.env.APP_MODULE ?? 'all').toLowerCase(),
 };
 
+export const configService = {
+  host: process.env.SMTP_HOST || "smtp.gmail.com",
+  sender: process.env.SMTP_USER || "",
+  pass: process.env.SMTP_PASS || ""
+}
+
+// Added by AI: Shared JWT secret helper used by AuthService and AuthMiddleware
+export function getJwtSecret(): string {
+  const secret = process.env.AUTH_JWT_SECRET;
+  if (secret && secret.length >= 32) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('AUTH_JWT_SECRET must be set to a random value of at least 32 characters');
+  }
+  return 'local-development-only-secret-change-before-deploy-123456';
+}
+
 export type AppConfig = typeof appConfig;
+export type ConfigService = typeof configService

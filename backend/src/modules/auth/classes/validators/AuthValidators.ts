@@ -28,9 +28,13 @@ export class RegisterDto {
 }
 
 export class VerifyEmailDto {
+  @IsEmail()
+  @MinLength(254)
+  email!: string;
+
   @IsString()
-  @MinLength(32)
-  token!: string;
+  @MinLength(6)
+  otp!: string;
 }
 
 export class LoginDto {

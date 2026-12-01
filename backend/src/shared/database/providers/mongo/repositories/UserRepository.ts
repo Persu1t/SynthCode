@@ -42,6 +42,8 @@ export class UserRepository implements IUserRepository {
       isBlocked: false,
       createdAt: now,
       updatedAt: now,
+      otpHash: null,
+      otpExpiry: null,
     });
     return { id: created._id.toString(), message: 'User created successfully' };
   }
@@ -63,7 +65,7 @@ export class UserRepository implements IUserRepository {
     return this.users.findOne({ email }) as Promise<UserRecord | null>;
   }
 
-  async findByEmailOrUsername(email: string, username: string): Promise<UserRecord | null> {
+  async findByEmailOrUsername(email?: string, username?: string): Promise<UserRecord | null> {
     await this.init();
     return this.users.findOne({ $or: [{ email }, { username }] }) as Promise<UserRecord | null>;
   }
@@ -95,6 +97,16 @@ export class UserRepository implements IUserRepository {
       return result.matchedCount === 1;
     } catch (error) {
       this.throwConflict(error);
+    }
+  }
+
+  async updateOtpData(id: ObjectId, otpHash: string | null, otpExpiry: Date | null): Promise<boolean> {
+    await this.init();
+    try {
+      const result = await this.users.updateOne({_id: id}, { $set: {otpHash, otpExpiry}});
+      return result.matchedCount === 1;
+    }catch(err){
+      this.throwConflict(err);
     }
   }
 }
