@@ -31,6 +31,12 @@ class User implements IUser {
   isBlocked: boolean;
 
   @Expose()
+  otpHash: string | null;
+
+  @Expose()
+  otpExpiry: Date | null;
+
+  @Expose()
   createdAt?: Date;
 
   @Expose()
@@ -44,6 +50,8 @@ class User implements IUser {
     this.username = data.username;
     this.isBlocked = data.isBlocked;
     this.verified = data.verified;
+    this.otpHash = data.otpHash;
+    this.otpExpiry = data.otpExpiry;
     this.createdAt = new Date();
     this.updatedAt = new Date();
   }
