@@ -7,6 +7,8 @@ export enum UserRole {
   USER = "user",
 }
 
+export type SourceType = 'blank' | 'template' | 'upload';
+export type CategoryType = 'frontend' | 'backend' | 'fullstack'
 export interface IUser {
   _id?: ObjectId | null;
   email: string;
@@ -36,4 +38,31 @@ export interface AuthTokenRecord {
   expiresAt: Date;
   createdAt: Date;
   usedAt?: Date;
+}
+
+
+export interface Workspaces {
+  _id?: ObjectId | null;
+  ownerId: ObjectId | null;
+  name: string;
+  description?: string;
+  source? : SourceType;
+  templateId: string | null;
+  category: CategoryType | null;
+  fileCount: number;
+  totalBytes: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+
+export interface WorkspaceFile {
+  _id?: ObjectId | null;
+  workspaceId: ObjectId | null;
+  ownerId: ObjectId | null;
+  filePath: string;
+  fileLanguage: string;
+  fileContent: string;
+  sizeBytes: number;
+  updatedAt: Date;
 }

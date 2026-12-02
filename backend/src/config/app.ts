@@ -39,5 +39,21 @@ export function getJwtSecret(): string {
   return 'local-development-only-secret-change-before-deploy-123456';
 }
 
+export const aiConfig = {
+  provider: (process.env.AI_PROVIDER ?? 'gemini') as 'gemini' | 'mock',
+  apiKey: process.env.GEMINI_API_KEY ?? '',
+  model: process.env.AI_MODEL ?? 'gemini-2.5-flash',
+  maxCompletionTokens: Number(process.env.AI_MAX_COMPLETION_TOKENS ?? 128),
+  timeoutMs: Number(process.env.AI_TIMEOUT_MS ?? 8000),
+};
+export const uploadConfig = {
+  maxZipSizeBytes: 10 * 1024 * 1024,      // 10 MB compressed zip
+  maxFileSizeBytes: 512 * 1024,           // 512 KB per source file
+  maxFilesPerWorkspace: 200,
+  maxWorkspaceSizeBytes: 15 * 1024 * 1024, // 15 MB uncompressed text
+};
+
 export type AppConfig = typeof appConfig;
 export type ConfigService = typeof configService
+export type AIConfig = typeof aiConfig;
+export type UploadConfig = typeof uploadConfig;
