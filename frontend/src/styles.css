@@ -1,29 +1,46 @@
+/* Added by AI: SynthCode Design System (Muse Code + Kiro inspired) */
 @import 'tailwindcss';
+@import '@xterm/xterm/css/xterm.css';
 
 @theme {
-  /* Page: a cool grey "equipment panel" */
-  --color-panel: #e6eaec;
-  --color-paper: #f3f5f6;
-  --color-ink: #16222d;
-  --color-ink-soft: #4a5a68;
-  --color-line: #c3ccd2;
-  --color-ai: #2e49e0;
+  /* Core Brand Palette */
+  --color-teal: #008080;
+  --color-teal-dark: #006666;
+  --color-teal-soft: #e6f4f4;
+  --color-indigo: #4b0082;
+  --color-indigo-bright: #a78bfa;
+  --color-indigo-soft: #f3ecff;
+  --color-slate: #708090;
 
-  /* Editor surface and syntax colours */
-  --color-editor: #101923;
-  --color-editor-raised: #172330;
-  --color-editor-ink: #d5dee6;
-  --color-ai-ghost: #8fa2ff;
-  --color-gutter: #5f7488;
-  --color-code-comment: #7a90a4;
-  --color-code-keyword: #7fb2ff;
-  --color-code-string: #8ee3b5;
-  --color-code-fn: #f2c97d;
-  --color-code-type: #c9b6ff;
-  --color-code-number: #ffa98a;
+  /* Crisp White Light Surfaces (Landing, Auth, Dashboard) */
+  --color-panel: #ffffff;
+  --color-paper: #f7f9fa;
+  --color-ink: #0f172a;
+  --color-ink-soft: #708090;
+  --color-line: #e2e8f0;
+  --color-ai: #4b0082;
 
-  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Dark Obsidian IDE Surfaces (Monaco Workspace) */
+  --color-editor: #0c1219;
+  --color-editor-raised: #121b24;
+  --color-editor-border: #1e293b;
+  --color-editor-ink: #e2e8f0;
+  --color-ai-ghost: #a78bfa;
+  --color-gutter: #64748b;
+
+  /* Syntax Highlights */
+  --color-code-comment: #64748b;
+  --color-code-keyword: #38bdf8;
+  --color-code-string: #5eead4;
+  --color-code-fn: #fbbf24;
+  --color-code-type: #c4b5fd;
+  --color-code-number: #fb923c;
+
+  /* Typography */
+  --font-heading: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Fira Code Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -35,19 +52,38 @@
   body {
     background-color: var(--color-panel);
     color: var(--color-ink);
-    font-family: var(--font-display);
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
 
-  :focus-visible {
-    outline: 2px solid var(--color-ai);
-    outline-offset: 3px;
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
   }
 
-  /* Dark surfaces need a lighter focus ring to stay visible. */
-  .dark-surface :focus-visible {
-    outline-color: var(--color-ai-ghost);
+  code, pre {
+    font-family: var(--font-mono);
   }
+
+  :focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+
+  .dark-surface :focus-visible {
+    outline-color: var(--color-indigo-bright);
+  }
+}
+
+/* Subtle Muse/Kiro-inspired brand gradient for AI & hero accents */
+.bg-brand-gradient {
+  background: linear-gradient(135deg, #008080 0%, #4b0082 100%);
+}
+
+.text-brand-gradient {
+  background: linear-gradient(135deg, #008080 0%, #4b0082 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .caret {

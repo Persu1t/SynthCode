@@ -1,0 +1,594 @@
+// Added by AI: Dark Obsidian (#0C1219) Monaco IDE workspace route with nested FileTree, VS Code Terminal, Fira Code, and JSX support
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Editor, { type Monaco } from '@monaco-editor/react';
+import { ArrowLeft, FilePlus, FolderPlus, Play, Save, Sparkles, Terminal as TerminalIcon } from 'lucide-react';
+import { useAuth } from '@/features/auth/AuthContext';
+import { apiDelete, apiGet, apiPut } from '@/services/api';
+import { FileTree } from '@/features/ide/FileTree';
+import { IdeTerminal } from '@/features/ide/IdeTerminal';
+import { registerImportPathProvider } from '@/features/ide/importPathProvider';
+import type { WorkspaceFileMeta } from '@/features/ide/buildFileTree';
+import { getWebContainer, toFileSystemTree } from '@/features/ide/web-container';
+
+interface WorkspaceDetail {
+  id: string;
+  name: string;
+  category: string | null;
+  fileCount: number;
+  totalBytes: number;
+  files: WorkspaceFileMeta[];
+}
+
+interface WorkspaceFileData {
+  id: string;
+  filePath: string;
+  fileLanguage: string;
+  fileContent: string;
+  sizeBytes: number;
+}
+
+export const Route = createFileRoute('/workspace/$workspaceId')({
+  component: IdeWorkspacePage,
+});
+
+function toMonacoLanguage(lang: string | undefined): string {
+  if (!lang) return 'typescript';
+  if (lang === 'tsx') return 'typescript';
+  if (lang === 'jsx') return 'javascript';
+  return lang;
+}
+
+// Added by AI: Removed async from component; boot WebContainer in useEffect, mount full file contents, sync saves, and listen for server-ready preview
+import type { WebContainer } from '@webcontainer/api';
+
+function IdeWorkspacePage() {
+  const { workspaceId } = Route.useParams();
+  const { user, isLoading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const [webcontainer, setWebcontainer] = useState<WebContainer | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [editorContent, setEditorContent] = useState('');
+  const [isDirty, setIsDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(true);
+  // Added by AI: Track one-click Run Project state (install + dev server)
+  const [runStatus, setRunStatus] = useState<'idle' | 'installing' | 'starting' | 'running'>('idle');
+  // Added by AI: VS Code-style inline creation input state in Explorer
+  const [creatingMode, setCreatingMode] = useState<'file' | 'folder' | null>(null);
+  const [creatingPath, setCreatingPath] = useState('');
+  const [createError, setCreateError] = useState<string | null>(null);
+  // Added by AI: Ref to latest handleSave so Monaco Ctrl+S never uses a stale closure
+  const saveRef = useRef<() => Promise<void>>(async () => {});
+  // Added by AI: Store Monaco instance + editor instance + full workspace files
+  const monacoRef = useRef<Monaco | null>(null);
+  const editorRef = useRef<{ getValue: () => string } | null>(null);
+  const filesMetaRef = useRef<WorkspaceFileMeta[]>([]);
+  const importProviderCleanupRef = useRef<(() => void) | null>(null);
+  const [workspaceFilesCache, setWorkspaceFilesCache] = useState<WorkspaceFileData[]>([]);
+
+  const { data: workspace, isLoading: wsLoading } = useQuery({
+    queryKey: ['workspace', workspaceId],
+    queryFn: ({ signal }) => apiGet<WorkspaceDetail>(`/api/workspaces/${workspaceId}`, signal),
+    enabled: !!user,
+  });
+
+  // Added by AI: Boot WebContainer once and listen for dev server preview URL
+  useEffect(() => {
+    let cancelled = false;
+    getWebContainer()
+      .then((wc) => {
+        if (cancelled) return;
+        setWebcontainer(wc);
+        wc.on('server-ready', (_port, url) => {
+          setPreviewUrl(url);
+        });
+      })
+      .catch((err) => console.error('WebContainer boot failed:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!activePath && workspace?.files?.length) {
+      setActivePath(workspace.files[0].filePath);
+    }
+  }, [activePath, workspace]);
+
+  // Toggle terminal with Ctrl+` and save with Ctrl+S globally
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key === '`') {
+        e.preventDefault();
+        setTerminalOpen((prev) => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        // Added by AI: Prevent browser Save dialog and trigger workspace save
+        e.preventDefault();
+        void saveRef.current();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Added by AI: Helper to register/update a file as a Monaco model using file:/// URI for cross-file imports & autocomplete
+  const syncModelToMonaco = useCallback((filePath: string, content: string, lang?: string) => {
+    const monaco = monacoRef.current;
+    if (!monaco) return;
+    const uri = monaco.Uri.parse(`file:///${filePath}`);
+    const existing = monaco.editor.getModel(uri);
+    if (existing) {
+      if (existing.getValue() !== content) {
+        existing.setValue(content);
+      }
+    } else {
+      monaco.editor.createModel(content, toMonacoLanguage(lang), uri);
+    }
+  }, []);
+
+  // Added by AI: Fetch full file contents once per workspace, mount into WebContainer, and sync to Monaco for cross-file IntelliSense
+  useEffect(() => {
+    if (!workspace?.files?.length) return;
+    let cancelled = false;
+
+    Promise.all(
+      workspace.files.map((f) =>
+        apiGet<WorkspaceFileData>(
+          `/api/workspaces/${workspaceId}/files?path=${encodeURIComponent(f.filePath)}`,
+        ),
+      ),
+    )
+      .then((fullFiles) => {
+        if (cancelled) return;
+        setWorkspaceFilesCache(fullFiles);
+        for (const f of fullFiles) {
+          syncModelToMonaco(f.filePath, f.fileContent, f.fileLanguage);
+        }
+        if (webcontainer) {
+          return webcontainer.mount(toFileSystemTree(fullFiles));
+        }
+      })
+      .catch((err) => console.error('Failed to mount workspace files:', err));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [webcontainer, workspace?.id, workspace?.files?.length, workspaceId, syncModelToMonaco]);
+
+  const { data: activeFile } = useQuery({
+    queryKey: ['workspace-file', workspaceId, activePath],
+    queryFn: ({ signal }) =>
+      apiGet<WorkspaceFileData>(
+        `/api/workspaces/${workspaceId}/files?path=${encodeURIComponent(activePath!)}`,
+        signal,
+      ),
+    enabled: !!user && !!activePath,
+  });
+
+  useEffect(() => {
+    if (activeFile) {
+      setEditorContent(activeFile.fileContent);
+      setIsDirty(false);
+    }
+  }, [activeFile]);
+
+  const createFileByPath = useCallback(
+    async (filePath: string) => {
+      const cleaned = filePath.trim().replace(/^\/+/, '');
+      if (!cleaned) return;
+      await apiPut(`/api/workspaces/${workspaceId}/files`, {
+        path: cleaned,
+        content: '',
+      });
+      // Added by AI: Also create parent folders + file inside running WebContainer safely
+      if (webcontainer) {
+        try {
+          const lastSlash = cleaned.lastIndexOf('/');
+          if (lastSlash !== -1) {
+            await webcontainer.fs.mkdir(cleaned.slice(0, lastSlash), { recursive: true });
+          }
+          await webcontainer.fs.writeFile(cleaned, '');
+        } catch (wcErr) {
+          console.warn('WebContainer createFile skipped:', wcErr);
+        }
+      }
+      // Added by AI: Sync newly created file into Monaco models for immediate cross-file IntelliSense
+      syncModelToMonaco(cleaned, '', undefined);
+      await queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
+      setActivePath(cleaned);
+    },
+    [queryClient, syncModelToMonaco, webcontainer, workspaceId],
+  );
+
+  // Added by AI: Delete file from MongoDB + WebContainer
+  const deleteFileByPath = useCallback(
+    async (filePath: string) => {
+      await apiDelete(`/api/workspaces/${workspaceId}/files?path=${encodeURIComponent(filePath)}`);
+      if (webcontainer) {
+        await webcontainer.fs.rm(filePath, { force: true }).catch(() => {});
+      }
+      if (activePath === filePath) {
+        setActivePath(null);
+        setEditorContent('');
+        setIsDirty(false);
+      }
+      await queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
+    },
+    [activePath, queryClient, webcontainer, workspaceId],
+  );
+
+  if (!authLoading && !user) {
+    void navigate({ to: '/login' });
+    return null;
+  }
+
+  async function handleSave() {
+    if (!activePath || saving) return;
+    // Added by AI: Always read the live Monaco buffer value so rapid Ctrl+S / Format Document never saves stale text
+    const latestContent = editorRef.current?.getValue() ?? editorContent;
+    setSaving(true);
+    try {
+      await apiPut(`/api/workspaces/${workspaceId}/files`, {
+        path: activePath,
+        content: latestContent,
+      });
+      // Added by AI: Sync saved file into running WebContainer safely (ensure parent dir exists, never block save)
+      if (webcontainer) {
+        try {
+          const lastSlash = activePath.lastIndexOf('/');
+          if (lastSlash !== -1) {
+            await webcontainer.fs.mkdir(activePath.slice(0, lastSlash), { recursive: true });
+          }
+          await webcontainer.fs.writeFile(activePath, latestContent);
+        } catch (wcErr) {
+          console.warn('WebContainer writeFile skipped:', wcErr);
+        }
+      }
+      setEditorContent(latestContent);
+      // Added by AI: Keep Monaco model in sync on save so other files see updated exports immediately
+      syncModelToMonaco(activePath, latestContent, activeFile?.fileLanguage);
+      setIsDirty(false);
+      // Added by AI: Invalidate both workspace tree and cached file content so edits/formatting persist across tab switches
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] }),
+        queryClient.invalidateQueries({ queryKey: ['workspace-file', workspaceId, activePath] }),
+      ]);
+    } catch (err) {
+      console.error('Failed to save file:', err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Added by AI: One-click Run Project (installs dependencies if needed, then starts dev server)
+  async function handleRunProject() {
+    if (!webcontainer || runStatus === 'installing' || runStatus === 'starting') return;
+    setTerminalOpen(true);
+    try {
+      let hasNodeModules = false;
+      try {
+        await webcontainer.fs.readdir('node_modules');
+        hasNodeModules = true;
+      } catch {
+        hasNodeModules = false;
+      }
+
+      if (!hasNodeModules) {
+        setRunStatus('installing');
+        const installProc = await webcontainer.spawn('npm', ['install']);
+        const exitCode = await installProc.exit;
+        if (exitCode !== 0) {
+          setRunStatus('idle');
+          return;
+        }
+      }
+
+      setRunStatus('starting');
+      await webcontainer.spawn('npm', ['run', 'dev']);
+      setRunStatus('running');
+    } catch (err) {
+      console.error('Failed to run project:', err);
+      setRunStatus('idle');
+    }
+  }
+
+  // Added by AI: Keep saveRef and filesMetaRef pointing to latest values on every render
+  saveRef.current = handleSave;
+  filesMetaRef.current = workspace?.files ?? [];
+
+  // Added by AI: Dispose import path provider on unmount
+  useEffect(() => {
+    return () => {
+      importProviderCleanupRef.current?.();
+    };
+  }, []);
+
+  // Added by AI: Handle inline VS Code-style New File / New Folder submit with error feedback
+  async function handleInlineCreateSubmit(e: FormEvent) {
+    e.preventDefault();
+    setCreateError(null);
+    const raw = creatingPath.trim().replace(/^\/+|\/+$/g, '');
+    if (!raw) {
+      setCreatingMode(null);
+      return;
+    }
+    const targetPath = creatingMode === 'folder' ? `${raw}/.gitkeep` : raw;
+    try {
+      await createFileByPath(targetPath);
+      setCreatingMode(null);
+      setCreatingPath('');
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : 'Failed to create file');
+    }
+  }
+
+  return (
+    <div className="flex h-screen flex-col bg-editor text-editor-ink dark-surface">
+      {/* Top IDE Bar */}
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-editor-border bg-editor-raised px-4">
+        <div className="flex items-center gap-3">
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-400 hover:bg-white/5 hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Dashboard
+          </Link>
+          <span className="text-slate-600">/</span>
+          <span className="font-heading text-sm font-semibold text-white">
+            {workspace?.name ?? 'Loading...'}
+          </span>
+          {workspace?.category && (
+            <span className="rounded bg-teal/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-teal-soft">
+              {workspace.category}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {/* Added by AI: One-click Run button to install deps & start dev server */}
+          <button
+            type="button"
+            onClick={handleRunProject}
+            disabled={!webcontainer || runStatus === 'installing' || runStatus === 'starting'}
+            className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+          >
+            <Play className="h-3.5 w-3.5" />
+            {runStatus === 'installing'
+              ? 'Installing...'
+              : runStatus === 'starting'
+                ? 'Starting...'
+                : runStatus === 'running'
+                  ? 'Running'
+                  : 'Run'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTerminalOpen((prev) => !prev)}
+            title="Toggle Terminal (Ctrl+`)"
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              terminalOpen
+                ? 'border-teal/50 bg-teal/15 text-teal-soft'
+                : 'border-editor-border text-slate-400 hover:text-white'
+            }`}
+          >
+            <TerminalIcon className="h-3.5 w-3.5" />
+            Terminal
+          </button>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-bright/30 bg-indigo/25 px-2.5 py-1 text-[11px] font-medium text-indigo-bright">
+            <Sparkles className="h-3 w-3" />
+            Gemini AI
+          </span>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!isDirty || saving}
+            className="inline-flex items-center gap-1.5 rounded-md bg-teal px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-dark disabled:opacity-40 cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saving ? 'Saving...' : isDirty ? 'Save' : 'Saved'}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Split: File Explorer + (Monaco Editor + Bottom Terminal) */}
+      <div className="flex min-h-0 flex-1">
+        {/* File Explorer Sidebar */}
+        <aside className="flex w-64 shrink-0 flex-col border-r border-editor-border bg-editor-raised">
+          <div className="flex items-center justify-between border-b border-editor-border px-3 py-2.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Explorer
+            </span>
+            {/* Added by AI: VS Code-style New File and New Folder buttons */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setCreatingMode('file');
+                  setCreatingPath('');
+                }}
+                title="New File"
+                className="rounded p-1 text-slate-400 hover:bg-white/5 hover:text-white cursor-pointer"
+              >
+                <FilePlus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreatingMode('folder');
+                  setCreatingPath('');
+                }}
+                title="New Folder"
+                className="rounded p-1 text-slate-400 hover:bg-white/5 hover:text-white cursor-pointer"
+              >
+                <FolderPlus className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-2">
+            {/* Added by AI: Inline input for creating a file or folder */}
+            {creatingMode && (
+              <form onSubmit={handleInlineCreateSubmit} className="mb-2">
+                <input
+                  type="text"
+                  autoFocus
+                  value={creatingPath}
+                  onChange={(e) => {
+                    setCreatingPath(e.target.value);
+                    setCreateError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setCreatingMode(null);
+                      setCreateError(null);
+                    }
+                  }}
+                  placeholder={creatingMode === 'folder' ? 'components' : 'README.md or src/utils.ts'}
+                  className="w-full rounded border border-teal bg-editor px-2 py-1 font-mono text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                />
+                {createError && (
+                  <p className="mt-1 px-1 text-[11px] text-red-400">{createError}</p>
+                )}
+              </form>
+            )}
+            {wsLoading ? (
+              <p className="px-2 py-1 text-xs text-slate-500">Loading files...</p>
+            ) : !workspace || workspace.files.length === 0 ? (
+              <p className="px-2 py-2 text-xs text-slate-500">No files yet. Click + to create one.</p>
+            ) : (
+              <FileTree
+                files={workspace.files}
+                activePath={activePath}
+                onSelect={(filePath) => setActivePath(filePath)}
+                onCreateFileInFolder={(folderPath) => {
+                  setCreatingMode('file');
+                  setCreatingPath(`${folderPath}/`);
+                }}
+                onDeleteFile={(filePath) => void deleteFileByPath(filePath)}
+              />
+            )}
+          </div>
+        </aside>
+
+        {/* Right Column: Monaco Editor + Collapsible Bottom Terminal */}
+        <div className="flex min-w-0 flex-1 flex-col bg-editor">
+          <main className="flex min-h-0 flex-1 flex-col">
+            {activePath ? (
+              <>
+                <div className="flex h-9 shrink-0 items-center border-b border-editor-border bg-editor-raised px-4 font-mono text-xs text-slate-300">
+                  <span>{activePath}</span>
+                  {isDirty && (
+                    <span className="ml-2 h-2 w-2 rounded-full bg-teal" title="Unsaved changes" />
+                  )}
+                </div>
+                <div className="min-h-0 flex-1">
+                  <Editor
+                    height="100%"
+                    theme="vs-dark"
+                    path={`file:///${activePath}`}
+                    language={toMonacoLanguage(activeFile?.fileLanguage)}
+                    value={editorContent}
+                    beforeMount={(monaco) => {
+                      monacoRef.current = monaco;
+                      // Added by AI: Enable eager cross-file model sync + React JSX + modern TS resolution in Monaco
+                      monaco.languages.typescript.typescriptDefaults.setEagerModelSync(true);
+                      monaco.languages.typescript.javascriptDefaults.setEagerModelSync(true);
+                      monaco.languages.typescript.typescriptDefaults.setCompilerOptions({
+                        target: monaco.languages.typescript.ScriptTarget.ESNext,
+                        module: monaco.languages.typescript.ModuleKind.ESNext,
+                        moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
+                        jsx: monaco.languages.typescript.JsxEmit.ReactJSX,
+                        allowJs: true,
+                        allowNonTsExtensions: true,
+                        esModuleInterop: true,
+                        noEmit: true,
+                      });
+                      // Added by AI: Disable false semantic errors (missing @types/react in browser) while keeping syntax validation & IntelliSense
+                      monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
+                        noSemanticValidation: true,
+                        noSyntaxValidation: false,
+                      });
+                    }}
+                    onChange={(val) => {
+                      setEditorContent(val ?? '');
+                      setIsDirty(true);
+                    }}
+                    onMount={(editor, monaco) => {
+                      monacoRef.current = monaco;
+                      editorRef.current = editor;
+                      // Added by AI: Register VS Code-style relative import path suggestions (from "./..." / "../...")
+                      importProviderCleanupRef.current?.();
+                      importProviderCleanupRef.current = registerImportPathProvider(
+                        monaco,
+                        () => filesMetaRef.current,
+                      );
+                      // Added by AI: Sync all cached workspace files into Monaco as soon as editor mounts
+                      for (const f of workspaceFilesCache) {
+                        syncModelToMonaco(f.filePath, f.fileContent, f.fileLanguage);
+                      }
+                      // Added by AI: Call saveRef.current() so Ctrl+S always saves the latest file & content
+                      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+                        void saveRef.current();
+                      });
+                    }}
+                    options={{
+                      fontFamily: "'Fira Code Variable', ui-monospace, monospace",
+                      fontLigatures: true,
+                      fontSize: 14,
+                      minimap: { enabled: false },
+                      scrollBeyondLastLine: false,
+                      automaticLayout: true,
+                      padding: { top: 14 },
+                      quickSuggestions: true,
+                      suggestOnTriggerCharacters: true,
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
+                Select a file from the Explorer to start editing.
+              </div>
+            )}
+          </main>
+
+          {/* Added by AI: Fixed-height wrapper so xterm FitAddon calculates rows/cols properly */}
+          {terminalOpen && (
+            <div className="h-56 shrink-0 border-t border-editor-border bg-editor-raised p-1">
+              <IdeTerminal />
+            </div>
+          )}
+        </div>
+
+        {/* Added by AI: Live Preview pane shown automatically when dev server starts in WebContainer */}
+        {previewUrl && (
+          <aside className="flex w-[40%] shrink-0 flex-col border-l border-editor-border bg-white">
+            <div className="flex h-9 items-center justify-between border-b border-line bg-paper px-3 font-mono text-xs text-slate">
+              <span className="truncate">{previewUrl}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewUrl(null)}
+                className="ml-2 text-xs text-slate hover:text-ink cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <iframe src={previewUrl} title="Live Preview" className="h-full w-full border-0" />
+          </aside>
+        )}
+      </div>
+
+      {/* Bottom Status Bar */}
+      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-editor-border bg-editor-raised px-4 font-mono text-[11px] text-slate-400">
+        <span>{activePath ?? 'No file open'}</span>
+        <span>{activeFile?.fileLanguage ?? 'plaintext'} · Fira Code · UTF-8 · Ctrl+` Terminal</span>
+      </footer>
+    </div>
+  );
+}
