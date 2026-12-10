@@ -58,3 +58,6 @@ export class RenameFileDto {
   @MaxLength(300)
   newPath!: string;
 }
+
+// Added by AI: DTO for renaming/moving a folder inside a workspace
+export class RenameFolderDto extends RenameFileDto {}

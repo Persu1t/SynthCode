@@ -177,4 +177,53 @@ export class WorkspaceFileRepository implements IWorkspaceFileRepository {
 
     return rows[0] ?? { fileCount: 0, totalBytes: 0 };
   }
+
+  async deleteFolderInWorkspace(workspaceId: ObjectId, folderPath: string): Promise<number> {
+    await this.init();
+    const regex = new RegExp(`^${folderPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`);
+    try {
+      const result = await this.files.deleteMany({ workspaceId, filePath: { $regex: regex } });
+      return result.deletedCount;
+    }catch (error) {
+      console.error("Error deleting folder in workspace:", error);
+      throw error;
+    }
+  }
+
+  async renameFolderInWorkspace(workspaceId: ObjectId, oldPath: string, newPath: string): Promise<number> {
+    await this.init();
+    const regex = new RegExp(`^${oldPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`);
+    try {
+      const result = await this.files.updateMany(
+        { workspaceId, filePath: { $regex: regex } },
+        [
+          {
+            $set: {
+              filePath: {
+                $concat: [
+                  newPath,
+                  { $substr: ["$filePath", oldPath.length, { $strLenCP: "$filePath" }] },
+                ],
+              },
+              updatedAt: new Date(),
+            },
+          },
+        ],
+      );
+      return result.modifiedCount;
+    } catch (error) {
+      console.error("Error renaming folder in workspace:", error);
+      throw error;
+    }
+  }
+
+  // Added by AI: Fetch all files with full content for GitHub push / repo creation
+  async listAllFilesWithContent(workspaceId: ObjectId): Promise<WorkspaceFile[]> {
+    await this.init();
+    const docs = await this.files
+      .find({ workspaceId })
+      .sort({ filePath: 1 })
+      .toArray();
+    return docs as WorkspaceFile[];
+  }
 }

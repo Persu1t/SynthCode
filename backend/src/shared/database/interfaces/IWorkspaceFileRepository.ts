@@ -38,4 +38,8 @@ export interface IWorkspaceFileRepository {
   deleteFile(workspaceId: ObjectId, filePath: string): Promise<boolean>;
   deleteAllForWorkspace(workspaceId: ObjectId): Promise<number>;
   computeStats(workspaceId: ObjectId): Promise<WorkspaceStats>;
+  deleteFolderInWorkspace(workspaceId: ObjectId, folderPath: string): Promise<number>;
+  renameFolderInWorkspace(workspaceId: ObjectId, oldPath: string, newPath: string): Promise<number>;
+  // Added by AI: Fetch all files including content for GitHub push / repo creation
+  listAllFilesWithContent(workspaceId: ObjectId): Promise<WorkspaceFile[]>;
 }

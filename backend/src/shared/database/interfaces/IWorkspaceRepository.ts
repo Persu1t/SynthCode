@@ -16,4 +16,9 @@ export interface IWorkSpaceRepository {
     getWorkspaceById(workspaceId: ObjectId): Promise<Workspaces | null>;
     deleteWorkspace(workspaceId: ObjectId): Promise<{message: string}>;
     updateWorkspaceStats(workspaceId: ObjectId, fileCount: number, totalBytes: number): Promise<void>;
+    // Added by AI: Link or update GitHub repo/branch metadata on a workspace
+    updateWorkspaceGithubMeta(
+      workspaceId: ObjectId,
+      github: Workspaces["github"],
+    ): Promise<void>;
 }

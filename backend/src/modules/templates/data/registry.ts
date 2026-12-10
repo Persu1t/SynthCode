@@ -138,23 +138,27 @@ export default function App() {
             private: true,
             scripts: {
               ng: "ng",
+              // Added by AI: Added "dev" script so IDE one-click Run works for Angular
+              dev: "ng serve",
               start: "ng serve",
               build: "ng build",
             },
+            // Added by AI: Pinned to Angular 18 + @angular-devkit/build-angular (WebContainer-compatible, avoids WASI compiler crash)
             dependencies: {
-              "@angular/common": "^22.0.0",
-              "@angular/compiler": "^22.0.0",
-              "@angular/core": "^22.0.0",
-              "@angular/platform-browser": "^22.0.0",
+              "@angular/common": "^18.2.0",
+              "@angular/compiler": "^18.2.0",
+              "@angular/core": "^18.2.0",
+              "@angular/platform-browser": "^18.2.0",
+              "@angular/platform-browser-dynamic": "^18.2.0",
               rxjs: "~7.8.0",
-              tslib: "^2.3.0",
-              "zone.js": "~0.15.0",
+              tslib: "^2.6.0",
+              "zone.js": "~0.14.10",
             },
             devDependencies: {
-              "@angular/build": "^22.0.0",
-              "@angular/cli": "^22.0.0",
-              "@angular/compiler-cli": "^22.0.0",
-              typescript: "~5.8.0",
+              "@angular-devkit/build-angular": "^18.2.0",
+              "@angular/cli": "^18.2.0",
+              "@angular/compiler-cli": "^18.2.0",
+              typescript: "~5.5.4",
             },
           },
           null,
@@ -177,17 +181,18 @@ export default function App() {
                 prefix: "app",
                 architect: {
                   build: {
-                    builder: "@angular/build:application",
+                    // Added by AI: Use webpack-based browser builder for reliable WebContainer execution
+                    builder: "@angular-devkit/build-angular:browser",
                     options: {
                       outputPath: "dist/my-angular-app",
                       index: "src/index.html",
-                      browser: "src/main.ts",
+                      main: "src/main.ts",
                       polyfills: ["zone.js"],
                       tsConfig: "tsconfig.json",
                     },
                   },
                   serve: {
-                    builder: "@angular/build:dev-server",
+                    builder: "@angular-devkit/build-angular:dev-server",
                     options: {
                       buildTarget: "my-angular-app:build",
                     },
@@ -355,16 +360,23 @@ MONGODB_URI=mongodb://localhost:27017/myapp`,
       {
         path: "src/db.ts",
         language: "typescript",
+        // Added by AI: Gracefully skip MongoDB if MONGODB_URI is not configured so Express starts in WebContainers
         content: `import mongoose from 'mongoose';
 
+export let isDbConnected = false;
+
 export async function connectDB(): Promise<void> {
-  const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/myapp';
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    console.log('No MONGODB_URI set — running with in-memory store (set MONGODB_URI for MongoDB Atlas)');
+    return;
+  }
   try {
     await mongoose.connect(uri);
+    isDbConnected = true;
     console.log('MongoDB connected successfully');
   } catch (error) {
-    console.error('MongoDB connection error:', error);
-    process.exit(1);
+    console.warn('MongoDB connection failed, falling back to in-memory store:', (error as Error).message);
   }
 }`,
       },
@@ -391,27 +403,38 @@ export const Item = model<IItem>('Item', itemSchema);`,
         content: `import express, { Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { connectDB } from './db.js';
+import { connectDB, isDbConnected } from './db.js';
 import { Item } from './models/Item.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const memoryItems: Array<{ name: string; createdAt: Date }> = [];
 
 app.use(cors());
 app.use(express.json());
 
+app.get('/', (_req: Request, res: Response) => {
+  res.json({ message: 'Express + MongoDB API is running!', endpoints: ['/api/health', '/api/items'] });
+});
+
 app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', database: isDbConnected ? 'mongodb' : 'in-memory', timestamp: new Date().toISOString() });
 });
 
 app.get('/api/items', async (_req: Request, res: Response) => {
+  if (!isDbConnected) return res.json(memoryItems);
   const items = await Item.find().sort({ createdAt: -1 });
   res.json(items);
 });
 
 app.post('/api/items', async (req: Request, res: Response) => {
+  if (!isDbConnected) {
+    const item = { name: req.body.name ?? 'Untitled', createdAt: new Date() };
+    memoryItems.unshift(item);
+    return res.status(201).json(item);
+  }
   const item = await Item.create({ name: req.body.name });
   res.status(201).json(item);
 });
@@ -447,15 +470,16 @@ connectDB().then(() => {
               build: "next build",
               start: "next start",
             },
+            // Added by AI: Pinned to Next.js 14.2.25 + React 18 for reliable WebContainer execution (no native SWC binary crash)
             dependencies: {
-              next: "^16.4.6",
-              react: "^19.0.0",
-              "react-dom": "^19.0.0",
+              next: "14.2.25",
+              react: "^18.3.1",
+              "react-dom": "^18.3.1",
             },
             devDependencies: {
               "@types/node": "^22.10.0",
-              "@types/react": "^19.0.0",
-              "@types/react-dom": "^19.0.0",
+              "@types/react": "^18.3.12",
+              "@types/react-dom": "^18.3.1",
               typescript: "~5.7.2",
             },
           },
@@ -464,11 +488,10 @@ connectDB().then(() => {
         ),
       },
       {
-        path: "next.config.ts",
-        language: "typescript",
-        content: `import type { NextConfig } from 'next';
-
-const nextConfig: NextConfig = {};
+        path: "next.config.mjs",
+        language: "javascript",
+        content: `/** @type {import('next').NextConfig} */
+const nextConfig = {};
 
 export default nextConfig;`,
       },

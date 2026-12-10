@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FolderCode,
   FolderPlus,
+  Github,
   Upload,
   Trash2,
   LogOut,
@@ -59,6 +60,12 @@ function DashboardPage() {
   const [zipFile, setZipFile] = useState<File | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const { data: ghStatus } = useQuery({
+    queryKey: ['github-status'],
+    queryFn: ({ signal }) => apiGet<{ connected: boolean; username: string | null }>('/api/github/status', signal),
+    enabled: !!user,
+  });
 
   const { data: workspaces = [], isLoading: wsLoading } = useQuery({
     queryKey: ['workspaces'],
@@ -133,6 +140,19 @@ function DashboardPage() {
     await queryClient.invalidateQueries({ queryKey: ['workspaces'] });
   }
 
+  // Added by AI: 1-click GitHub OAuth redirect from Dashboard
+  async function handleConnectGithubOAuth() {
+    setActionError(null);
+    setSubmitting(true);
+    try {
+      const { url } = await apiGet<{ url: string }>('/api/github/oauth/url?returnTo=/dashboard');
+      window.location.href = url;
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Failed to start GitHub OAuth.');
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-panel text-ink">
       {/* Top Navbar */}
@@ -169,7 +189,24 @@ function DashboardPage() {
               Launch a starter template or upload a local project `.zip` into the SynthCode IDE.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Added by AI: Connect GitHub status / 1-click OAuth button */}
+            {ghStatus?.connected ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo/30 bg-indigo-soft px-3.5 py-2.5 text-xs font-semibold text-indigo">
+                <Github className="h-4 w-4" />
+                GitHub: @{ghStatus.username}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleConnectGithubOAuth}
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:border-indigo hover:text-indigo transition-colors cursor-pointer"
+              >
+                <Github className="h-4 w-4" />
+                Connect GitHub
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Editor, { type Monaco } from '@monaco-editor/react';
-import { ArrowLeft, FilePlus, FolderPlus, Play, Save, Sparkles, Terminal as TerminalIcon } from 'lucide-react';
+import Editor, { DiffEditor, type Monaco } from '@monaco-editor/react';
+import { ArrowLeft, FilePlus, FolderPlus, GitBranch, Play, Save, Sparkles, Terminal as TerminalIcon, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
-import { apiDelete, apiGet, apiPut } from '@/services/api';
+import { apiDelete, apiGet, apiPatch, apiPut } from '@/services/api';
 import { FileTree } from '@/features/ide/FileTree';
 import { IdeTerminal } from '@/features/ide/IdeTerminal';
+import { GithubDrawer, type WorkspaceGithubMeta } from '@/features/ide/GithubDrawer';
 import { registerImportPathProvider } from '@/features/ide/importPathProvider';
 import type { WorkspaceFileMeta } from '@/features/ide/buildFileTree';
 import { getWebContainer, toFileSystemTree } from '@/features/ide/web-container';
@@ -18,6 +19,7 @@ interface WorkspaceDetail {
   category: string | null;
   fileCount: number;
   totalBytes: number;
+  github: WorkspaceGithubMeta | null;
   files: WorkspaceFileMeta[];
 }
 
@@ -52,10 +54,25 @@ function IdeWorkspacePage() {
   const [webcontainer, setWebcontainer] = useState<WebContainer | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [activePath, setActivePath] = useState<string | null>(null);
+  // Added by AI: Multi-tab open files state
+  const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [editorContent, setEditorContent] = useState('');
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(true);
+  // Added by AI: Toggle GitHub slide-over drawer + active side-by-side Diff view
+  const [githubOpen, setGithubOpen] = useState(false);
+  const [diffPath, setDiffPath] = useState<string | null>(null);
+
+  const { data: diffData } = useQuery({
+    queryKey: ['github-diff', workspaceId, diffPath],
+    queryFn: ({ signal }) =>
+      apiGet<{ path: string; status: string; oldContent: string; newContent: string }>(
+        `/api/github/workspaces/${workspaceId}/diff?path=${encodeURIComponent(diffPath!)}`,
+        signal,
+      ),
+    enabled: !!user && !!diffPath,
+  });
   // Added by AI: Track one-click Run Project state (install + dev server)
   const [runStatus, setRunStatus] = useState<'idle' | 'installing' | 'starting' | 'running'>('idle');
   // Added by AI: VS Code-style inline creation input state in Explorer
@@ -94,11 +111,37 @@ function IdeWorkspacePage() {
     };
   }, []);
 
+  // Added by AI: Open a file in multi-tab bar and set it active
+  const openFile = useCallback((filePath: string) => {
+    setOpenTabs((prev) => (prev.includes(filePath) ? prev : [...prev, filePath]));
+    setActivePath(filePath);
+  }, []);
+
+  // Added by AI: Close a tab and switch to an adjacent open tab if needed
+  const closeTab = useCallback(
+    (filePath: string) => {
+      setOpenTabs((prev) => {
+        const next = prev.filter((p) => p !== filePath);
+        if (activePath === filePath) {
+          const idx = prev.indexOf(filePath);
+          const fallback = next[Math.min(idx, next.length - 1)] ?? null;
+          setActivePath(fallback);
+          if (!fallback) {
+            setEditorContent('');
+            setIsDirty(false);
+          }
+        }
+        return next;
+      });
+    },
+    [activePath],
+  );
+
   useEffect(() => {
     if (!activePath && workspace?.files?.length) {
-      setActivePath(workspace.files[0].filePath);
+      openFile(workspace.files[0].filePath);
     }
-  }, [activePath, workspace]);
+  }, [activePath, openFile, workspace]);
 
   // Toggle terminal with Ctrl+` and save with Ctrl+S globally
   useEffect(() => {
@@ -213,6 +256,59 @@ function IdeWorkspacePage() {
         await webcontainer.fs.rm(filePath, { force: true }).catch(() => {});
       }
       if (activePath === filePath) {
+        closeTab(filePath);
+      } else {
+        setOpenTabs((prev) => prev.filter((p) => p !== filePath));
+      }
+      await queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
+    },
+    [activePath, closeTab, queryClient, webcontainer, workspaceId],
+  );
+
+  // Added by AI: Rename a file in MongoDB, openTabs, and WebContainer
+  const renameFileByPath = useCallback(
+    async (oldPath: string) => {
+      const next = window.prompt('Rename file to:', oldPath)?.trim().replace(/^\/+/, '');
+      if (!next || next === oldPath) return;
+      await apiPatch(`/api/workspaces/${workspaceId}/files/rename`, { oldPath, newPath: next });
+      setOpenTabs((prev) => prev.map((p) => (p === oldPath ? next : p)));
+      if (activePath === oldPath) setActivePath(next);
+      await queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
+    },
+    [activePath, queryClient, workspaceId],
+  );
+
+  // Added by AI: Rename a folder and update all affected openTabs/activePath
+  const renameFolderByPath = useCallback(
+    async (oldPath: string) => {
+      const next = window.prompt('Rename folder to:', oldPath)?.trim().replace(/^\/+|\/+$/g, '');
+      if (!next || next === oldPath) return;
+      await apiPatch(`/api/workspaces/${workspaceId}/folders/rename`, { oldPath, newPath: next });
+      const prefix = `${oldPath}/`;
+      setOpenTabs((prev) =>
+        prev.map((p) => (p.startsWith(prefix) ? `${next}/${p.slice(prefix.length)}` : p)),
+      );
+      if (activePath?.startsWith(prefix)) {
+        setActivePath(`${next}/${activePath.slice(prefix.length)}`);
+      }
+      await queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
+    },
+    [activePath, queryClient, workspaceId],
+  );
+
+  // Added by AI: Delete a folder recursively in MongoDB, openTabs, and WebContainer
+  const deleteFolderByPath = useCallback(
+    async (folderPath: string) => {
+      if (!window.confirm(`Delete folder "${folderPath}" and all files inside it?`)) return;
+      await apiDelete(
+        `/api/workspaces/${workspaceId}/folders?path=${encodeURIComponent(folderPath)}`,
+      );
+      if (webcontainer) {
+        await webcontainer.fs.rm(folderPath, { recursive: true, force: true }).catch(() => {});
+      }
+      const prefix = `${folderPath}/`;
+      setOpenTabs((prev) => prev.filter((p) => !p.startsWith(prefix)));
+      if (activePath?.startsWith(prefix)) {
         setActivePath(null);
         setEditorContent('');
         setIsDirty(false);
@@ -367,6 +463,20 @@ function IdeWorkspacePage() {
                   ? 'Running'
                   : 'Run'}
           </button>
+          {/* Added by AI: GitHub drawer toggle button showing linked branch */}
+          <button
+            type="button"
+            onClick={() => setGithubOpen((prev) => !prev)}
+            title="GitHub: Push, Branch & PR"
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              githubOpen
+                ? 'border-teal/50 bg-teal/15 text-teal-soft'
+                : 'border-editor-border text-slate-400 hover:text-white'
+            }`}
+          >
+            <GitBranch className="h-3.5 w-3.5" />
+            {workspace?.github?.branch ?? 'GitHub'}
+          </button>
           <button
             type="button"
             onClick={() => setTerminalOpen((prev) => !prev)}
@@ -465,27 +575,97 @@ function IdeWorkspacePage() {
               <FileTree
                 files={workspace.files}
                 activePath={activePath}
-                onSelect={(filePath) => setActivePath(filePath)}
+                onSelect={(filePath) => openFile(filePath)}
                 onCreateFileInFolder={(folderPath) => {
                   setCreatingMode('file');
                   setCreatingPath(`${folderPath}/`);
                 }}
+                onCreateFolderInFolder={(folderPath) => {
+                  setCreatingMode('folder');
+                  setCreatingPath(`${folderPath}/`);
+                }}
+                onRenameFile={(filePath) => void renameFileByPath(filePath)}
+                onRenameFolder={(folderPath) => void renameFolderByPath(folderPath)}
                 onDeleteFile={(filePath) => void deleteFileByPath(filePath)}
+                onDeleteFolder={(folderPath) => void deleteFolderByPath(folderPath)}
               />
             )}
           </div>
         </aside>
 
-        {/* Right Column: Monaco Editor + Collapsible Bottom Terminal */}
+        {/* Right Column: Monaco Editor (or Side-by-Side Diff) + Collapsible Bottom Terminal */}
         <div className="flex min-w-0 flex-1 flex-col bg-editor">
           <main className="flex min-h-0 flex-1 flex-col">
-            {activePath ? (
+            {diffPath && diffData ? (
               <>
-                <div className="flex h-9 shrink-0 items-center border-b border-editor-border bg-editor-raised px-4 font-mono text-xs text-slate-300">
-                  <span>{activePath}</span>
-                  {isDirty && (
-                    <span className="ml-2 h-2 w-2 rounded-full bg-teal" title="Unsaved changes" />
-                  )}
+                <div className="flex h-9 shrink-0 items-center justify-between border-b border-editor-border bg-editor-raised px-4 font-mono text-xs text-slate-300">
+                  <span>
+                    Diff: <strong className="text-white">{diffData.path}</strong>{' '}
+                    <span className="text-slate-400">(GitHub HEAD ↔ Workspace)</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDiffPath(null)}
+                    className="rounded px-2 py-0.5 text-xs text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                  >
+                    Close Diff
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1">
+                  <DiffEditor
+                    height="100%"
+                    theme="vs-dark"
+                    language={toMonacoLanguage(activeFile?.fileLanguage)}
+                    original={diffData.oldContent}
+                    modified={diffData.newContent}
+                    options={{
+                      readOnly: true,
+                      fontFamily: "'Fira Code Variable', ui-monospace, monospace",
+                      fontLigatures: true,
+                      fontSize: 13,
+                      minimap: { enabled: false },
+                    }}
+                  />
+                </div>
+              </>
+            ) : activePath ? (
+              <>
+                {/* Added by AI: VS Code-style Multi-Tab Bar */}
+                <div className="flex h-9 shrink-0 items-center overflow-x-auto border-b border-editor-border bg-editor-raised font-mono text-xs">
+                  {openTabs.map((tabPath) => {
+                    const isActiveTab = tabPath === activePath;
+                    const fileName = tabPath.split('/').pop() ?? tabPath;
+                    return (
+                      <div
+                        key={tabPath}
+                        className={`group flex h-full shrink-0 items-center gap-2 border-r border-editor-border px-3 transition-colors ${
+                          isActiveTab
+                            ? 'bg-editor text-white border-t-2 border-t-teal'
+                            : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActivePath(tabPath)}
+                          title={tabPath}
+                          className="flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>{fileName}</span>
+                          {isActiveTab && isDirty && (
+                            <span className="h-2 w-2 rounded-full bg-teal" title="Unsaved changes" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => closeTab(tabPath)}
+                          title={`Close ${fileName}`}
+                          className="rounded p-0.5 text-slate-500 hover:bg-white/10 hover:text-white cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
                 <div className="min-h-0 flex-1">
                   <Editor
@@ -565,6 +745,17 @@ function IdeWorkspacePage() {
             </div>
           )}
         </div>
+
+        {/* Added by AI: GitHub Slide-Over Drawer */}
+        {githubOpen && (
+          <GithubDrawer
+            workspaceId={workspaceId}
+            workspaceName={workspace?.name ?? 'workspace'}
+            github={workspace?.github ?? null}
+            onOpenDiff={(filePath) => setDiffPath(filePath)}
+            onClose={() => setGithubOpen(false)}
+          />
+        )}
 
         {/* Added by AI: Live Preview pane shown automatically when dev server starts in WebContainer */}
         {previewUrl && (

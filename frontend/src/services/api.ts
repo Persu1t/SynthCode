@@ -27,27 +27,47 @@ export class ApiError extends Error {
   }
 }
 
+// Added by AI: Deduplicate concurrent 401 refresh calls so refresh-token rotation never races
+let refreshPromise: Promise<string | null> | null = null;
+
 async function tryRefreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+
   const refreshToken = tokenStorage.getRefreshToken();
   if (!refreshToken) return null;
 
-  try {
-    const res = await fetch(`${env.apiBaseUrl()}/api/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-    if (!res.ok) {
-      tokenStorage.clear();
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${env.apiBaseUrl()}/api/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!res.ok) {
+        tokenStorage.clear();
+        return null;
+      }
+      const data = (await res.json()) as { accessToken: string; refreshToken: string };
+      tokenStorage.setTokens(data.accessToken, data.refreshToken);
+      return data.accessToken;
+    } catch {
       return null;
+    } finally {
+      refreshPromise = null;
     }
-    const data = (await res.json()) as { accessToken: string; refreshToken: string };
-    tokenStorage.setTokens(data.accessToken, data.refreshToken);
-    return data.accessToken;
-  } catch {
-    return null;
-  }
+  })();
+
+  return refreshPromise;
 }
+
+const NO_REFRESH_PATHS = new Set([
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/refresh',
+  '/api/auth/logout',
+  '/api/auth/verify-email',
+  '/api/auth/resend-verification',
+]);
 
 async function request<T>(
   path: string,
@@ -72,7 +92,8 @@ async function request<T>(
     headers,
   });
 
-  if (response.status === 401 && retryOn401 && !path.startsWith('/api/auth/')) {
+  // Added by AI: Allow auto-refresh on /api/auth/me (and all protected routes), skip only public auth routes
+  if (response.status === 401 && retryOn401 && !NO_REFRESH_PATHS.has(path)) {
     const newToken = await tryRefreshAccessToken();
     if (newToken) {
       headers.set('Authorization', `Bearer ${newToken}`);

@@ -1,4 +1,4 @@
-// Added by AI: VS Code-style collapsible FileTree with inline New File, New Folder, and Delete actions
+// Added by AI: VS Code-style collapsible FileTree with full File & Folder CRUD actions
 import { useMemo, useState } from 'react';
 import {
   ChevronDown,
@@ -7,6 +7,8 @@ import {
   FilePlus,
   Folder,
   FolderOpen,
+  FolderPlus,
+  Pencil,
   Trash2,
 } from 'lucide-react';
 import { buildFileTree, type FileTreeNode, type WorkspaceFileMeta } from './buildFileTree';
@@ -16,7 +18,11 @@ interface FileTreeProps {
   activePath: string | null;
   onSelect: (filePath: string) => void;
   onCreateFileInFolder?: (folderPath: string) => void;
+  onCreateFolderInFolder?: (folderPath: string) => void;
+  onRenameFile?: (filePath: string) => void;
+  onRenameFolder?: (folderPath: string) => void;
   onDeleteFile?: (filePath: string) => void;
+  onDeleteFolder?: (folderPath: string) => void;
 }
 
 export function FileTree({
@@ -24,7 +30,11 @@ export function FileTree({
   activePath,
   onSelect,
   onCreateFileInFolder,
+  onCreateFolderInFolder,
+  onRenameFile,
+  onRenameFolder,
   onDeleteFile,
+  onDeleteFolder,
 }: FileTreeProps) {
   const tree = useMemo(() => buildFileTree(files), [files]);
 
@@ -70,19 +80,55 @@ export function FileTree({
               )}
               <span className="truncate font-medium">{node.name}</span>
             </button>
-            {onCreateFileInFolder && (
-              <button
-                type="button"
-                onClick={() => {
-                  setExpanded((prev) => ({ ...prev, [node.path]: true }));
-                  onCreateFileInFolder(node.path);
-                }}
-                title={`New file in ${node.path}`}
-                className="mr-1 rounded p-1 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-white/10 hover:text-white cursor-pointer"
-              >
-                <FilePlus className="h-3 w-3" />
-              </button>
-            )}
+            {/* Added by AI: Folder CRUD hover actions */}
+            <div className="mr-1 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+              {onCreateFileInFolder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpanded((prev) => ({ ...prev, [node.path]: true }));
+                    onCreateFileInFolder(node.path);
+                  }}
+                  title={`New file in ${node.path}`}
+                  className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                >
+                  <FilePlus className="h-3 w-3" />
+                </button>
+              )}
+              {onCreateFolderInFolder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpanded((prev) => ({ ...prev, [node.path]: true }));
+                    onCreateFolderInFolder(node.path);
+                  }}
+                  title={`New subfolder in ${node.path}`}
+                  className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                >
+                  <FolderPlus className="h-3 w-3" />
+                </button>
+              )}
+              {onRenameFolder && (
+                <button
+                  type="button"
+                  onClick={() => onRenameFolder(node.path)}
+                  title={`Rename folder ${node.path}`}
+                  className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              )}
+              {onDeleteFolder && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteFolder(node.path)}
+                  title={`Delete folder ${node.path}`}
+                  className="rounded p-1 text-slate-400 hover:bg-red-500/20 hover:text-red-400 cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
           </div>
           {isOpen && <div>{node.children.map((child) => renderNode(child, depth + 1))}</div>}
         </div>
@@ -108,16 +154,29 @@ export function FileTree({
           <FileCode2 className="h-3.5 w-3.5 shrink-0 text-teal/80" />
           <span className="truncate">{node.name}</span>
         </button>
-        {onDeleteFile && (
-          <button
-            type="button"
-            onClick={() => onDeleteFile(node.path)}
-            title={`Delete ${node.path}`}
-            className="mr-1 rounded p-1 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-red-500/20 hover:text-red-400 cursor-pointer"
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
-        )}
+        {/* Added by AI: File rename & delete hover actions */}
+        <div className="mr-1 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+          {onRenameFile && (
+            <button
+              type="button"
+              onClick={() => onRenameFile(node.path)}
+              title={`Rename ${node.path}`}
+              className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <Pencil className="h-3 w-3" />
+            </button>
+          )}
+          {onDeleteFile && (
+            <button
+              type="button"
+              onClick={() => onDeleteFile(node.path)}
+              title={`Delete ${node.path}`}
+              className="rounded p-1 text-slate-400 hover:bg-red-500/20 hover:text-red-400 cursor-pointer"
+            >
+              <Trash2 className="h-3 w-3" />
+            </button>
+          )}
+        </div>
       </div>
     );
   }

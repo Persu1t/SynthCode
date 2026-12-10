@@ -118,4 +118,18 @@ export class WorkspaceRepository implements IWorkSpaceRepository {
     }
   }
 
+  // Added by AI: Link or update GitHub repo/branch metadata on a workspace
+  async updateWorkspaceGithubMeta(
+    workspaceId: ObjectId,
+    github: Workspaces["github"],
+  ): Promise<void> {
+    await this.init();
+    const result = await this.workspaces.updateOne(
+      { _id: workspaceId },
+      { $set: { github: github ?? null, updatedAt: new Date() } },
+    );
+    if (result.matchedCount === 0) {
+      throw new Error(`Workspace with ID ${workspaceId} not found`);
+    }
+  }
 }

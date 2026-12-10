@@ -4,6 +4,7 @@ import type { WorkspaceFileMeta } from "../../../shared/database/interfaces/IWor
 import type {
   CreateWorkspaceDto,
   RenameFileDto,
+  RenameFolderDto,
   UpsertFileDto,
 } from "../classes/validators/WorkspaceValidators.js";
 
@@ -16,6 +17,13 @@ export interface WorkspaceResponse {
   category: CategoryType | null;
   fileCount: number;
   totalBytes: number;
+  // Added by AI: Include linked GitHub repo metadata in workspace responses
+  github: {
+    owner: string;
+    repo: string;
+    branch: string;
+    htmlUrl: string;
+  } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -55,4 +63,7 @@ export interface IWorkspaces {
   upsertFile(userId: string, workspaceId: string, dto: UpsertFileDto): Promise<WorkspaceFileResponse>;
   renameFile(userId: string, workspaceId: string, dto: RenameFileDto): Promise<{ message: string; filePath: string }>;
   deleteFile(userId: string, workspaceId: string, filePath: string): Promise<{ message: string }>;
+  // Added by AI: Folder rename and delete service methods
+  renameFolder(userId: string, workspaceId: string, dto: RenameFolderDto): Promise<{ message: string; folderPath: string; updatedCount: number }>;
+  deleteFolder(userId: string, workspaceId: string, folderPath: string): Promise<{ message: string; deletedCount: number }>;
 }
