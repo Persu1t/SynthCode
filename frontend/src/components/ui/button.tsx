@@ -1,4 +1,4 @@
-// Added by AI: shadcn/ui Button component themed with SynthCode Deep Teal & Electric Indigo
+// shadcn/ui Button component themed with SynthCode Deep Teal & Electric Indigo
 import type { ButtonHTMLAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';

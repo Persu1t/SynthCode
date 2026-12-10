@@ -1,4 +1,4 @@
-// Added by AI: Auth context managing JWT session state and /api/auth/* calls
+// Auth context managing JWT session state and /api/auth/* calls
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { apiGet, apiPost, tokenStorage } from '@/services/api';
 

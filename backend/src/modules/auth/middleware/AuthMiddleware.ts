@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ExpressMiddlewareInterface, Middleware, UnauthorizedError } from 'routing-controllers';
 import { injectable } from 'inversify';
-// Added by AI: Replaced utils/crypto import with jsonwebtoken and getJwtSecret
+// Replaced utils/crypto import with jsonwebtoken and getJwtSecret
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { getJwtSecret } from '../../../config/index.js';
 
@@ -16,7 +16,7 @@ export class AuthMiddleware implements ExpressMiddlewareInterface {
     try {
       const authorization = request.headers.authorization;
       if (!authorization?.startsWith('Bearer ')) throw new Error('Missing bearer token');
-      // Added by AI: Verify bearer JWT directly using jsonwebtoken (HS256)
+      // Verify bearer JWT directly using jsonwebtoken (HS256)
       const decoded = jwt.verify(authorization.slice(7), getJwtSecret(), {
         algorithms: ['HS256'],
       }) as JwtPayload & { email?: string; role?: string; type?: string };

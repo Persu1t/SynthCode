@@ -1,4 +1,4 @@
-// Added by AI: Email OTP verification page wired to /api/auth/verify-email and resend
+// Email OTP verification page wired to /api/auth/verify-email and resend
 import { useState, type FormEvent } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { AuthLayout } from '@/features/auth/AuthLayout';

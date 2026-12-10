@@ -1,7 +1,7 @@
-// Added by AI: Muse Code / Kiro-inspired split-pane Auth layout (Crisp White + Deep Teal/Electric Indigo showcase)
+// Muse Code / Kiro-inspired split-pane Auth layout (Crisp White + Deep Teal/Electric Indigo showcase)
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Sparkles, Terminal, Layers } from 'lucide-react';
+import { GitBranch, Terminal, Layers } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 
 interface AuthLayoutProps {
@@ -30,7 +30,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
           <div className="mt-8">{children}</div>
         </div>
 
-        <p className="text-xs text-slate">© {new Date().getFullYear()} SynthCode · AI-native workspace</p>
+        <p className="text-xs text-slate">© {new Date().getFullYear()} SynthCode · Cloud IDE workspace</p>
       </div>
 
       {/* Right: Dark Obsidian + Deep Teal / Electric Indigo showcase panel */}
@@ -45,18 +45,18 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
         />
 
         <div className="relative z-10 inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-indigo-bright">
-          <Sparkles className="h-3.5 w-3.5" />
-          Powered by Gemini Inline Completions
+          <GitBranch className="h-3.5 w-3.5" />
+          WebContainers + 1-Click GitHub Sync
         </div>
 
         <div className="relative z-10 space-y-6 max-w-lg">
           <h2 className="text-4xl font-bold leading-tight">
-            Ship faster in an editor built for{' '}
-            <span className="text-teal-soft">context-aware AI</span>.
+            Ship faster in a cloud editor built for{' '}
+            <span className="text-teal-soft">instant dev workflows</span>.
           </h2>
           <p className="text-sm leading-relaxed text-slate-300">
-            Spin up React, Angular, Node/Express, MERN, or Next.js templates in one click — or upload any local
-            project `.zip` and start coding immediately.
+            Spin up React, Angular, Node/Express, or Next.js templates in one click — or upload any
+            local project `.zip`, run live previews, and push directly to GitHub.
           </p>
 
           <div className="grid gap-3 pt-2">
@@ -70,15 +70,15 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-editor-raised/80 p-4">
               <Terminal className="mt-0.5 h-5 w-5 text-indigo-bright shrink-0" />
               <div>
-                <p className="text-sm font-semibold">Fira Code + Monaco IDE</p>
-                <p className="text-xs text-slate-400">Dark obsidian workspace with real-time AI ghost text.</p>
+                <p className="text-sm font-semibold">Fira Code + Monaco + xterm.js</p>
+                <p className="text-xs text-slate-400">Dark obsidian IDE with real in-browser Node.js &amp; live preview.</p>
               </div>
             </div>
           </div>
         </div>
 
         <div className="relative z-10 font-mono text-xs text-slate-400">
-          synthcode://workspace · Ctrl+S to save · Tab to accept AI
+          synthcode://workspace · Ctrl+S to save · Ctrl+` Terminal
         </div>
       </div>
     </div>

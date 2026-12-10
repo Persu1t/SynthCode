@@ -138,12 +138,12 @@ export default function App() {
             private: true,
             scripts: {
               ng: "ng",
-              // Added by AI: Added "dev" script so IDE one-click Run works for Angular
+              // Added "dev" script so IDE one-click Run works for Angular
               dev: "ng serve",
               start: "ng serve",
               build: "ng build",
             },
-            // Added by AI: Pinned to Angular 18 + @angular-devkit/build-angular (WebContainer-compatible, avoids WASI compiler crash)
+            // Pinned to Angular 18 + @angular-devkit/build-angular (WebContainer-compatible, avoids WASI compiler crash)
             dependencies: {
               "@angular/common": "^18.2.0",
               "@angular/compiler": "^18.2.0",
@@ -181,7 +181,7 @@ export default function App() {
                 prefix: "app",
                 architect: {
                   build: {
-                    // Added by AI: Use webpack-based browser builder for reliable WebContainer execution
+                    // Use webpack-based browser builder for reliable WebContainer execution
                     builder: "@angular-devkit/build-angular:browser",
                     options: {
                       outputPath: "dist/my-angular-app",
@@ -360,7 +360,7 @@ MONGODB_URI=mongodb://localhost:27017/myapp`,
       {
         path: "src/db.ts",
         language: "typescript",
-        // Added by AI: Gracefully skip MongoDB if MONGODB_URI is not configured so Express starts in WebContainers
+        // Gracefully skip MongoDB if MONGODB_URI is not configured so Express starts in WebContainers
         content: `import mongoose from 'mongoose';
 
 export let isDbConnected = false;
@@ -470,7 +470,7 @@ connectDB().then(() => {
               build: "next build",
               start: "next start",
             },
-            // Added by AI: Pinned to Next.js 14.2.25 + React 18 for reliable WebContainer execution (no native SWC binary crash)
+            // Pinned to Next.js 14.2.25 + React 18 for reliable WebContainer execution (no native SWC binary crash)
             dependencies: {
               next: "14.2.25",
               react: "^18.3.1",

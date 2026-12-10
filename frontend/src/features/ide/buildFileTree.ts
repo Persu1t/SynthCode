@@ -1,4 +1,4 @@
-// Added by AI: Converts flat workspace file paths into a sorted nested folder/file tree
+// Converts flat workspace file paths into a sorted nested folder/file tree
 export interface WorkspaceFileMeta {
   id: string;
   filePath: string;

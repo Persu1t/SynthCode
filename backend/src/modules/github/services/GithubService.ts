@@ -1,9 +1,9 @@
-// Added by AI: Complete GitHub service (connect, status, listRepos, importRepo, createBranch, pushChanges, createRepoAndPush)
+// Complete GitHub service (connect, status, listRepos, importRepo, createBranch, pushChanges, createRepoAndPush)
 import { inject, injectable } from "inversify";
 import { ObjectId } from "mongodb";
-// Added by AI: createHash for computing Git blob SHA-1 locally to detect modified files in 1 API call
+// createHash for computing Git blob SHA-1 locally to detect modified files in 1 API call
 import { createHash } from "node:crypto";
-// Added by AI: JWT signing/verification for CSRF-safe OAuth state parameter
+// JWT signing/verification for CSRF-safe OAuth state parameter
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import {
   BadRequestError,
@@ -119,7 +119,7 @@ export class GithubService implements IGithubService {
     return { workspace, workspaceObjectId, ownerObjectId };
   }
 
-  // Added by AI: Build GitHub OAuth authorize URL with signed state (userId + returnTo)
+  // Build GitHub OAuth authorize URL with signed state (userId + returnTo)
   getOAuthUrl(userId: string, returnTo = "/dashboard"): { url: string } {
     const clientId = process.env.GITHUB_CLIENT_ID;
     if (!clientId) {
@@ -143,7 +143,7 @@ export class GithubService implements IGithubService {
     return { url: `https://github.com/login/oauth/authorize?${params.toString()}` };
   }
 
-  // Added by AI: Exchange GitHub OAuth code for access token, encrypt & save, and return frontend redirect URL
+  // Exchange GitHub OAuth code for access token, encrypt & save, and return frontend redirect URL
   async handleOAuthCallback(code: string, state: string): Promise<{ redirectUrl: string }> {
     const clientId = process.env.GITHUB_CLIENT_ID;
     const clientSecret = process.env.GITHUB_CLIENT_SECRET;
@@ -279,7 +279,7 @@ export class GithubService implements IGithubService {
     commitMessage: string,
   ): Promise<PushChangesResponse> {
     const files = await this.fileRepository.listAllFilesWithContent(workspaceObjectId);
-    // Added by AI: Never push .gitkeep or secret .env files to GitHub
+    // Never push .gitkeep or secret .env files to GitHub
     const validFiles = files.filter(
       (f) =>
         f.filePath !== ".gitkeep" &&
@@ -415,14 +415,14 @@ export class GithubService implements IGithubService {
     };
   }
 
-  // Added by AI: Compute exact Git blob SHA-1 ("blob <size>\0<content>") for fast local vs remote diffing
+  // Compute exact Git blob SHA-1 ("blob <size>\0<content>") for fast local vs remote diffing
   private computeGitBlobSha(content: string): string {
     const buf = Buffer.from(content, "utf8");
     const header = Buffer.from(`blob ${buf.byteLength}\0`, "utf8");
     return createHash("sha1").update(header).update(buf).digest("hex");
   }
 
-  // Added by AI: Pull latest files from the linked GitHub branch into the workspace
+  // Pull latest files from the linked GitHub branch into the workspace
   async pullLatest(userId: string, workspaceId: string): Promise<PullLatestResponse> {
     const token = await this.getDecryptedToken(userId);
     const { workspace, workspaceObjectId, ownerObjectId } = await this.getOwnedWorkspace(
@@ -490,7 +490,7 @@ export class GithubService implements IGithubService {
     };
   }
 
-  // Added by AI: Track added, modified, and deleted files compared against the linked GitHub branch HEAD
+  // Track added, modified, and deleted files compared against the linked GitHub branch HEAD
   async getChanges(userId: string, workspaceId: string): Promise<WorkspaceChangesResponse> {
     const token = await this.getDecryptedToken(userId);
     const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(userId, workspaceId);
@@ -546,7 +546,7 @@ export class GithubService implements IGithubService {
     return { branch, changes };
   }
 
-  // Added by AI: Return old (GitHub HEAD) vs new (workspace) content for side-by-side DiffEditor
+  // Return old (GitHub HEAD) vs new (workspace) content for side-by-side DiffEditor
   async getFileDiff(
     userId: string,
     workspaceId: string,

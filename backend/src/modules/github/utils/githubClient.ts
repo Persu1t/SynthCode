@@ -1,4 +1,4 @@
-// Added by AI: Lightweight GitHub REST API client using native fetch (no extra dependencies)
+// Lightweight GitHub REST API client using native fetch (no extra dependencies)
 import { HttpError } from "routing-controllers";
 
 const GITHUB_API_BASE = "https://api.github.com";

@@ -1,4 +1,4 @@
-// Added by AI: Unit tests for buildFileTree
+// Unit tests for buildFileTree
 import { describe, expect, it } from 'vitest';
 import { buildFileTree } from './buildFileTree';
 

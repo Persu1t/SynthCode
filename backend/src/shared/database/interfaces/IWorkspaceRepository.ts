@@ -9,14 +9,14 @@ export interface WorkspaceData {
     templateId?: string | null;
     category: CategoryType | null;
 }
-// Added by AI: Typed return values to Workspaces instead of any
+// Typed return values to Workspaces instead of any
 export interface IWorkSpaceRepository {
     createWorkspace(workspaceData: WorkspaceData): Promise<Workspaces>;
     getAllWorkspaces(ownerId: ObjectId): Promise<Workspaces[]>;
     getWorkspaceById(workspaceId: ObjectId): Promise<Workspaces | null>;
     deleteWorkspace(workspaceId: ObjectId): Promise<{message: string}>;
     updateWorkspaceStats(workspaceId: ObjectId, fileCount: number, totalBytes: number): Promise<void>;
-    // Added by AI: Link or update GitHub repo/branch metadata on a workspace
+    // Link or update GitHub repo/branch metadata on a workspace
     updateWorkspaceGithubMeta(
       workspaceId: ObjectId,
       github: Workspaces["github"],

@@ -1,4 +1,4 @@
-// Added by AI: Loaded Space Grotesk, Plus Jakarta Sans, and Fira Code variable fonts
+// Loaded Space Grotesk, Plus Jakarta Sans, and Fira Code variable fonts
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider, createRouter } from '@tanstack/react-router';

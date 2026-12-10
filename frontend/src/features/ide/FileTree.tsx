@@ -1,4 +1,4 @@
-// Added by AI: VS Code-style collapsible FileTree with full File & Folder CRUD actions
+// VS Code-style collapsible FileTree with full File & Folder CRUD actions
 import { useMemo, useState } from 'react';
 import {
   ChevronDown,
@@ -80,7 +80,7 @@ export function FileTree({
               )}
               <span className="truncate font-medium">{node.name}</span>
             </button>
-            {/* Added by AI: Folder CRUD hover actions */}
+            {/* Folder CRUD hover actions */}
             <div className="mr-1 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
               {onCreateFileInFolder && (
                 <button
@@ -154,7 +154,7 @@ export function FileTree({
           <FileCode2 className="h-3.5 w-3.5 shrink-0 text-teal/80" />
           <span className="truncate">{node.name}</span>
         </button>
-        {/* Added by AI: File rename & delete hover actions */}
+        {/* File rename & delete hover actions */}
         <div className="mr-1 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
           {onRenameFile && (
             <button

@@ -1,4 +1,4 @@
-// Added by AI: Login page wired to /api/auth/login
+// Login page wired to /api/auth/login
 import { useState, type FormEvent } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { AuthLayout } from '@/features/auth/AuthLayout';

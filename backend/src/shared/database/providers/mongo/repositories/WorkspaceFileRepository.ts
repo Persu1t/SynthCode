@@ -1,4 +1,4 @@
-// Added by AI: MongoDB repository for workspace_files collection
+// MongoDB repository for workspace_files collection
 import { Collection, ObjectId, OptionalId } from "mongodb";
 import { inject, injectable } from "inversify";
 import { GLOBAL_TYPES } from "../../../../../types.js";
@@ -217,7 +217,7 @@ export class WorkspaceFileRepository implements IWorkspaceFileRepository {
     }
   }
 
-  // Added by AI: Fetch all files with full content for GitHub push / repo creation
+  // Fetch all files with full content for GitHub push / repo creation
   async listAllFilesWithContent(workspaceId: ObjectId): Promise<WorkspaceFile[]> {
     await this.init();
     const docs = await this.files

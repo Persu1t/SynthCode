@@ -1,9 +1,9 @@
-// Added by AI: Dark Obsidian (#0C1219) Monaco IDE workspace route with nested FileTree, VS Code Terminal, Fira Code, and JSX support
+// Dark Obsidian (#0C1219) Monaco IDE workspace route with nested FileTree, VS Code Terminal, Fira Code, and JSX support
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Editor, { DiffEditor, type Monaco } from '@monaco-editor/react';
-import { ArrowLeft, FilePlus, FolderPlus, GitBranch, Play, Save, Sparkles, Terminal as TerminalIcon, X } from 'lucide-react';
+import { ArrowLeft, FilePlus, FolderPlus, GitBranch, Monitor, Play, Save, Terminal as TerminalIcon, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiDelete, apiGet, apiPatch, apiPut } from '@/services/api';
 import { FileTree } from '@/features/ide/FileTree';
@@ -42,7 +42,7 @@ function toMonacoLanguage(lang: string | undefined): string {
   return lang;
 }
 
-// Added by AI: Removed async from component; boot WebContainer in useEffect, mount full file contents, sync saves, and listen for server-ready preview
+// Removed async from component; boot WebContainer in useEffect, mount full file contents, sync saves, and listen for server-ready preview
 import type { WebContainer } from '@webcontainer/api';
 
 function IdeWorkspacePage() {
@@ -54,13 +54,13 @@ function IdeWorkspacePage() {
   const [webcontainer, setWebcontainer] = useState<WebContainer | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [activePath, setActivePath] = useState<string | null>(null);
-  // Added by AI: Multi-tab open files state
+  // Multi-tab open files state
   const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [editorContent, setEditorContent] = useState('');
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(true);
-  // Added by AI: Toggle GitHub slide-over drawer + active side-by-side Diff view
+  // Toggle GitHub slide-over drawer + active side-by-side Diff view
   const [githubOpen, setGithubOpen] = useState(false);
   const [diffPath, setDiffPath] = useState<string | null>(null);
 
@@ -73,15 +73,15 @@ function IdeWorkspacePage() {
       ),
     enabled: !!user && !!diffPath,
   });
-  // Added by AI: Track one-click Run Project state (install + dev server)
+  // Track one-click Run Project state (install + dev server)
   const [runStatus, setRunStatus] = useState<'idle' | 'installing' | 'starting' | 'running'>('idle');
-  // Added by AI: VS Code-style inline creation input state in Explorer
+  // VS Code-style inline creation input state in Explorer
   const [creatingMode, setCreatingMode] = useState<'file' | 'folder' | null>(null);
   const [creatingPath, setCreatingPath] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
-  // Added by AI: Ref to latest handleSave so Monaco Ctrl+S never uses a stale closure
+  // Ref to latest handleSave so Monaco Ctrl+S never uses a stale closure
   const saveRef = useRef<() => Promise<void>>(async () => {});
-  // Added by AI: Store Monaco instance + editor instance + full workspace files
+  // Store Monaco instance + editor instance + full workspace files
   const monacoRef = useRef<Monaco | null>(null);
   const editorRef = useRef<{ getValue: () => string } | null>(null);
   const filesMetaRef = useRef<WorkspaceFileMeta[]>([]);
@@ -94,7 +94,7 @@ function IdeWorkspacePage() {
     enabled: !!user,
   });
 
-  // Added by AI: Boot WebContainer once and listen for dev server preview URL
+  // Boot WebContainer once and listen for dev server preview URL
   useEffect(() => {
     let cancelled = false;
     getWebContainer()
@@ -111,13 +111,13 @@ function IdeWorkspacePage() {
     };
   }, []);
 
-  // Added by AI: Open a file in multi-tab bar and set it active
+  // Open a file in multi-tab bar and set it active
   const openFile = useCallback((filePath: string) => {
     setOpenTabs((prev) => (prev.includes(filePath) ? prev : [...prev, filePath]));
     setActivePath(filePath);
   }, []);
 
-  // Added by AI: Close a tab and switch to an adjacent open tab if needed
+  // Close a tab and switch to an adjacent open tab if needed
   const closeTab = useCallback(
     (filePath: string) => {
       setOpenTabs((prev) => {
@@ -150,7 +150,7 @@ function IdeWorkspacePage() {
         e.preventDefault();
         setTerminalOpen((prev) => !prev);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        // Added by AI: Prevent browser Save dialog and trigger workspace save
+        // Prevent browser Save dialog and trigger workspace save
         e.preventDefault();
         void saveRef.current();
       }
@@ -159,7 +159,7 @@ function IdeWorkspacePage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Added by AI: Helper to register/update a file as a Monaco model using file:/// URI for cross-file imports & autocomplete
+  // Helper to register/update a file as a Monaco model using file:/// URI for cross-file imports & autocomplete
   const syncModelToMonaco = useCallback((filePath: string, content: string, lang?: string) => {
     const monaco = monacoRef.current;
     if (!monaco) return;
@@ -174,7 +174,7 @@ function IdeWorkspacePage() {
     }
   }, []);
 
-  // Added by AI: Fetch full file contents once per workspace, mount into WebContainer, and sync to Monaco for cross-file IntelliSense
+  // Fetch full file contents once per workspace, mount into WebContainer, and sync to Monaco for cross-file IntelliSense
   useEffect(() => {
     if (!workspace?.files?.length) return;
     let cancelled = false;
@@ -228,7 +228,7 @@ function IdeWorkspacePage() {
         path: cleaned,
         content: '',
       });
-      // Added by AI: Also create parent folders + file inside running WebContainer safely
+      // Also create parent folders + file inside running WebContainer safely
       if (webcontainer) {
         try {
           const lastSlash = cleaned.lastIndexOf('/');
@@ -240,7 +240,7 @@ function IdeWorkspacePage() {
           console.warn('WebContainer createFile skipped:', wcErr);
         }
       }
-      // Added by AI: Sync newly created file into Monaco models for immediate cross-file IntelliSense
+      // Sync newly created file into Monaco models for immediate cross-file IntelliSense
       syncModelToMonaco(cleaned, '', undefined);
       await queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
       setActivePath(cleaned);
@@ -248,7 +248,7 @@ function IdeWorkspacePage() {
     [queryClient, syncModelToMonaco, webcontainer, workspaceId],
   );
 
-  // Added by AI: Delete file from MongoDB + WebContainer
+  // Delete file from MongoDB + WebContainer
   const deleteFileByPath = useCallback(
     async (filePath: string) => {
       await apiDelete(`/api/workspaces/${workspaceId}/files?path=${encodeURIComponent(filePath)}`);
@@ -265,7 +265,7 @@ function IdeWorkspacePage() {
     [activePath, closeTab, queryClient, webcontainer, workspaceId],
   );
 
-  // Added by AI: Rename a file in MongoDB, openTabs, and WebContainer
+  // Rename a file in MongoDB, openTabs, and WebContainer
   const renameFileByPath = useCallback(
     async (oldPath: string) => {
       const next = window.prompt('Rename file to:', oldPath)?.trim().replace(/^\/+/, '');
@@ -278,7 +278,7 @@ function IdeWorkspacePage() {
     [activePath, queryClient, workspaceId],
   );
 
-  // Added by AI: Rename a folder and update all affected openTabs/activePath
+  // Rename a folder and update all affected openTabs/activePath
   const renameFolderByPath = useCallback(
     async (oldPath: string) => {
       const next = window.prompt('Rename folder to:', oldPath)?.trim().replace(/^\/+|\/+$/g, '');
@@ -296,7 +296,7 @@ function IdeWorkspacePage() {
     [activePath, queryClient, workspaceId],
   );
 
-  // Added by AI: Delete a folder recursively in MongoDB, openTabs, and WebContainer
+  // Delete a folder recursively in MongoDB, openTabs, and WebContainer
   const deleteFolderByPath = useCallback(
     async (folderPath: string) => {
       if (!window.confirm(`Delete folder "${folderPath}" and all files inside it?`)) return;
@@ -325,7 +325,7 @@ function IdeWorkspacePage() {
 
   async function handleSave() {
     if (!activePath || saving) return;
-    // Added by AI: Always read the live Monaco buffer value so rapid Ctrl+S / Format Document never saves stale text
+    // Always read the live Monaco buffer value so rapid Ctrl+S / Format Document never saves stale text
     const latestContent = editorRef.current?.getValue() ?? editorContent;
     setSaving(true);
     try {
@@ -333,7 +333,7 @@ function IdeWorkspacePage() {
         path: activePath,
         content: latestContent,
       });
-      // Added by AI: Sync saved file into running WebContainer safely (ensure parent dir exists, never block save)
+      // Sync saved file into running WebContainer safely (ensure parent dir exists, never block save)
       if (webcontainer) {
         try {
           const lastSlash = activePath.lastIndexOf('/');
@@ -346,10 +346,10 @@ function IdeWorkspacePage() {
         }
       }
       setEditorContent(latestContent);
-      // Added by AI: Keep Monaco model in sync on save so other files see updated exports immediately
+      // Keep Monaco model in sync on save so other files see updated exports immediately
       syncModelToMonaco(activePath, latestContent, activeFile?.fileLanguage);
       setIsDirty(false);
-      // Added by AI: Invalidate both workspace tree and cached file content so edits/formatting persist across tab switches
+      // Invalidate both workspace tree and cached file content so edits/formatting persist across tab switches
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] }),
         queryClient.invalidateQueries({ queryKey: ['workspace-file', workspaceId, activePath] }),
@@ -361,7 +361,7 @@ function IdeWorkspacePage() {
     }
   }
 
-  // Added by AI: One-click Run Project (installs dependencies if needed, then starts dev server)
+  // One-click Run Project (installs dependencies if needed, then starts dev server)
   async function handleRunProject() {
     if (!webcontainer || runStatus === 'installing' || runStatus === 'starting') return;
     setTerminalOpen(true);
@@ -393,18 +393,18 @@ function IdeWorkspacePage() {
     }
   }
 
-  // Added by AI: Keep saveRef and filesMetaRef pointing to latest values on every render
+  // Keep saveRef and filesMetaRef pointing to latest values on every render
   saveRef.current = handleSave;
   filesMetaRef.current = workspace?.files ?? [];
 
-  // Added by AI: Dispose import path provider on unmount
+  // Dispose import path provider on unmount
   useEffect(() => {
     return () => {
       importProviderCleanupRef.current?.();
     };
   }, []);
 
-  // Added by AI: Handle inline VS Code-style New File / New Folder submit with error feedback
+  // Handle inline VS Code-style New File / New Folder submit with error feedback
   async function handleInlineCreateSubmit(e: FormEvent) {
     e.preventDefault();
     setCreateError(null);
@@ -424,7 +424,30 @@ function IdeWorkspacePage() {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-editor text-editor-ink dark-surface">
+    <>
+      {/* Restrict IDE on mobile/tablet (< 1024px) with a clean Desktop Required screen */}
+      <div className="flex min-h-screen flex-col items-center justify-center bg-editor px-6 text-center text-white lg:hidden">
+        <div className="max-w-sm rounded-2xl border border-editor-border bg-editor-raised p-8 shadow-xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-teal/20 text-teal-soft">
+            <Monitor className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 font-heading text-xl font-bold text-white">Desktop Screen Required</h1>
+          <p className="mt-2 text-sm text-slate-400">
+            SynthCode&apos;s Monaco Editor, live terminal, and WebContainers runtime are designed for
+            desktop screens (1024px or wider).
+          </p>
+          <Link
+            to="/dashboard"
+            className="mt-6 inline-flex items-center gap-2 rounded-lg bg-teal px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-dark"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Dashboard
+          </Link>
+        </div>
+      </div>
+
+      {/* Desktop IDE Shell (>= 1024px) */}
+      <div className="hidden h-screen flex-col bg-editor text-editor-ink dark-surface lg:flex">
       {/* Top IDE Bar */}
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-editor-border bg-editor-raised px-4">
         <div className="flex items-center gap-3">
@@ -447,7 +470,7 @@ function IdeWorkspacePage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {/* Added by AI: One-click Run button to install deps & start dev server */}
+          {/* One-click Run button to install deps & start dev server */}
           <button
             type="button"
             onClick={handleRunProject}
@@ -463,7 +486,7 @@ function IdeWorkspacePage() {
                   ? 'Running'
                   : 'Run'}
           </button>
-          {/* Added by AI: GitHub drawer toggle button showing linked branch */}
+          {/* GitHub drawer toggle button showing linked branch */}
           <button
             type="button"
             onClick={() => setGithubOpen((prev) => !prev)}
@@ -490,10 +513,6 @@ function IdeWorkspacePage() {
             <TerminalIcon className="h-3.5 w-3.5" />
             Terminal
           </button>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-bright/30 bg-indigo/25 px-2.5 py-1 text-[11px] font-medium text-indigo-bright">
-            <Sparkles className="h-3 w-3" />
-            Gemini AI
-          </span>
           <button
             type="button"
             onClick={handleSave}
@@ -514,7 +533,7 @@ function IdeWorkspacePage() {
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Explorer
             </span>
-            {/* Added by AI: VS Code-style New File and New Folder buttons */}
+            {/* VS Code-style New File and New Folder buttons */}
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -542,7 +561,7 @@ function IdeWorkspacePage() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-2">
-            {/* Added by AI: Inline input for creating a file or folder */}
+            {/* Inline input for creating a file or folder */}
             {creatingMode && (
               <form onSubmit={handleInlineCreateSubmit} className="mb-2">
                 <input
@@ -630,7 +649,7 @@ function IdeWorkspacePage() {
               </>
             ) : activePath ? (
               <>
-                {/* Added by AI: VS Code-style Multi-Tab Bar */}
+                {/* VS Code-style Multi-Tab Bar */}
                 <div className="flex h-9 shrink-0 items-center overflow-x-auto border-b border-editor-border bg-editor-raised font-mono text-xs">
                   {openTabs.map((tabPath) => {
                     const isActiveTab = tabPath === activePath;
@@ -676,7 +695,7 @@ function IdeWorkspacePage() {
                     value={editorContent}
                     beforeMount={(monaco) => {
                       monacoRef.current = monaco;
-                      // Added by AI: Enable eager cross-file model sync + React JSX + modern TS resolution in Monaco
+                      // Enable eager cross-file model sync + React JSX + modern TS resolution in Monaco
                       monaco.languages.typescript.typescriptDefaults.setEagerModelSync(true);
                       monaco.languages.typescript.javascriptDefaults.setEagerModelSync(true);
                       monaco.languages.typescript.typescriptDefaults.setCompilerOptions({
@@ -689,7 +708,7 @@ function IdeWorkspacePage() {
                         esModuleInterop: true,
                         noEmit: true,
                       });
-                      // Added by AI: Disable false semantic errors (missing @types/react in browser) while keeping syntax validation & IntelliSense
+                      // Disable false semantic errors (missing @types/react in browser) while keeping syntax validation & IntelliSense
                       monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
                         noSemanticValidation: true,
                         noSyntaxValidation: false,
@@ -702,17 +721,17 @@ function IdeWorkspacePage() {
                     onMount={(editor, monaco) => {
                       monacoRef.current = monaco;
                       editorRef.current = editor;
-                      // Added by AI: Register VS Code-style relative import path suggestions (from "./..." / "../...")
+                      // Register VS Code-style relative import path suggestions (from "./..." / "../...")
                       importProviderCleanupRef.current?.();
                       importProviderCleanupRef.current = registerImportPathProvider(
                         monaco,
                         () => filesMetaRef.current,
                       );
-                      // Added by AI: Sync all cached workspace files into Monaco as soon as editor mounts
+                      // Sync all cached workspace files into Monaco as soon as editor mounts
                       for (const f of workspaceFilesCache) {
                         syncModelToMonaco(f.filePath, f.fileContent, f.fileLanguage);
                       }
-                      // Added by AI: Call saveRef.current() so Ctrl+S always saves the latest file & content
+                      // Call saveRef.current() so Ctrl+S always saves the latest file & content
                       editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
                         void saveRef.current();
                       });
@@ -738,7 +757,7 @@ function IdeWorkspacePage() {
             )}
           </main>
 
-          {/* Added by AI: Fixed-height wrapper so xterm FitAddon calculates rows/cols properly */}
+          {/* Fixed-height wrapper so xterm FitAddon calculates rows/cols properly */}
           {terminalOpen && (
             <div className="h-56 shrink-0 border-t border-editor-border bg-editor-raised p-1">
               <IdeTerminal />
@@ -746,7 +765,7 @@ function IdeWorkspacePage() {
           )}
         </div>
 
-        {/* Added by AI: GitHub Slide-Over Drawer */}
+        {/* GitHub Slide-Over Drawer */}
         {githubOpen && (
           <GithubDrawer
             workspaceId={workspaceId}
@@ -757,7 +776,7 @@ function IdeWorkspacePage() {
           />
         )}
 
-        {/* Added by AI: Live Preview pane shown automatically when dev server starts in WebContainer */}
+        {/* Live Preview pane shown automatically when dev server starts in WebContainer */}
         {previewUrl && (
           <aside className="flex w-[40%] shrink-0 flex-col border-l border-editor-border bg-white">
             <div className="flex h-9 items-center justify-between border-b border-line bg-paper px-3 font-mono text-xs text-slate">
@@ -781,5 +800,6 @@ function IdeWorkspacePage() {
         <span>{activeFile?.fileLanguage ?? 'plaintext'} · Fira Code · UTF-8 · Ctrl+` Terminal</span>
       </footer>
     </div>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-// Added by AI: Workspaces REST controller (CRUD, ZIP upload, and file operations)
+// Workspaces REST controller (CRUD, ZIP upload, and file operations)
 import { inject, injectable } from "inversify";
 import multer from "multer";
 import {
@@ -182,7 +182,7 @@ export class WorkspacesController {
     return this.workspacesService.deleteFile(req.authUser!.id, id, filePath);
   }
 
-  // Added by AI: Folder rename and recursive delete endpoints
+  // Folder rename and recursive delete endpoints
   @Patch("/:id/folders/rename")
   @OpenAPI({
     summary: "Rename or move a folder and all nested files inside a workspace",

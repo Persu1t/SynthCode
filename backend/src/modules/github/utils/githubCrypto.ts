@@ -1,4 +1,4 @@
-// Added by AI: AES-256-GCM encryption/decryption for storing GitHub PATs safely in MongoDB
+// AES-256-GCM encryption/decryption for storing GitHub PATs safely in MongoDB
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { getJwtSecret } from "../../../config/index.js";
 

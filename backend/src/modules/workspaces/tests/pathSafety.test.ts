@@ -1,4 +1,4 @@
-// Added by AI: Unit tests for workspace path safety, ignore rules, binary detection, and language inference
+// Unit tests for workspace path safety, ignore rules, binary detection, and language inference
 import { describe, expect, it } from "vitest";
 import {
   inferLanguage,

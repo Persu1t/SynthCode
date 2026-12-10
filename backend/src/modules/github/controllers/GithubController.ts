@@ -1,4 +1,4 @@
-// Added by AI: Complete GitHub REST controller with 1-click OAuth + repo/branch/push endpoints
+// Complete GitHub REST controller with 1-click OAuth + repo/branch/push endpoints
 import type { Response } from "express";
 import { inject, injectable } from "inversify";
 import {
@@ -39,7 +39,7 @@ export class GithubController {
     private readonly githubService: IGithubService,
   ) {}
 
-  // Added by AI: Returns the GitHub OAuth authorize URL for 1-click connect
+  // Returns the GitHub OAuth authorize URL for 1-click connect
   @Get("/oauth/url")
   @UseBefore(AuthMiddleware)
   @OpenAPI({
@@ -53,7 +53,7 @@ export class GithubController {
     return this.githubService.getOAuthUrl(req.authUser!.id, returnTo);
   }
 
-  // Added by AI: Public OAuth callback — GitHub redirects the browser here with ?code=...&state=...
+  // Public OAuth callback — GitHub redirects the browser here with ?code=...&state=...
   @Get("/oauth/callback")
   @OpenAPI({ summary: "GitHub OAuth callback (redirects back to frontend)" })
   async oauthCallback(
@@ -163,7 +163,7 @@ export class GithubController {
     return this.githubService.createRepoAndPush(req.authUser!.id, id, body);
   }
 
-  // Added by AI: Pull latest changes from linked GitHub branch
+  // Pull latest changes from linked GitHub branch
   @Post("/workspaces/:id/pull")
   @UseBefore(AuthMiddleware)
   @OpenAPI({
@@ -174,7 +174,7 @@ export class GithubController {
     return this.githubService.pullLatest(req.authUser!.id, id);
   }
 
-  // Added by AI: List added, modified, and deleted files compared to GitHub branch HEAD
+  // List added, modified, and deleted files compared to GitHub branch HEAD
   @Get("/workspaces/:id/changes")
   @UseBefore(AuthMiddleware)
   @OpenAPI({
@@ -185,7 +185,7 @@ export class GithubController {
     return this.githubService.getChanges(req.authUser!.id, id);
   }
 
-  // Added by AI: Get old (GitHub HEAD) vs new (workspace) content for side-by-side diff
+  // Get old (GitHub HEAD) vs new (workspace) content for side-by-side diff
   @Get("/workspaces/:id/diff")
   @UseBefore(AuthMiddleware)
   @OpenAPI({

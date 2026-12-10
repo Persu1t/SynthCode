@@ -1,4 +1,4 @@
-// Added by AI: Dark Obsidian slide-over GitHub drawer for the IDE (Connect, Create Repo, Create Branch, Commit & Push)
+// Dark Obsidian slide-over GitHub drawer for the IDE (Connect, Create Repo, Create Branch, Commit & Push)
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DownloadCloud, ExternalLink, FileDiff, GitBranch, Github, RefreshCw, UploadCloud, X } from 'lucide-react';
@@ -27,7 +27,7 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
     queryFn: ({ signal }) => apiGet<{ connected: boolean; username: string | null }>('/api/github/status', signal),
   });
 
-  // Added by AI: Track changed files (added/modified/deleted) against GitHub branch HEAD
+  // Track changed files (added/modified/deleted) against GitHub branch HEAD
   const {
     data: changesData,
     isFetching: changesLoading,
@@ -50,7 +50,7 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{ text: string; url?: string } | null>(null);
 
-  // Added by AI: 1-click GitHub OAuth redirect (returns straight back to this workspace)
+  // 1-click GitHub OAuth redirect (returns straight back to this workspace)
   async function handleOAuthConnect() {
     setError(null);
     setBusy(true);
@@ -135,7 +135,7 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
     }
   }
 
-  // Added by AI: Pull latest files from GitHub branch into workspace & refresh queries
+  // Pull latest files from GitHub branch into workspace & refresh queries
   async function handlePull() {
     setError(null);
     setSuccess(null);
@@ -271,7 +271,7 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
                   </span>
                 </div>
               </div>
-              {/* Added by AI: Pull Latest button */}
+              {/* Pull Latest button */}
               <button
                 type="button"
                 onClick={handlePull}
@@ -283,7 +283,7 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
               </button>
             </div>
 
-            {/* Added by AI: VS Code-style File Changes (M / A / D) with click-to-diff */}
+            {/* VS Code-style File Changes (M / A / D) with click-to-diff */}
             <div className="space-y-2 border-t border-editor-border pt-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-white">

@@ -1,4 +1,4 @@
-// Added by AI: shadcn/ui class-merging utility
+// shadcn/ui class-merging utility
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 

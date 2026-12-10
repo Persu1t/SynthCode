@@ -1,4 +1,4 @@
-// Added by AI: Request validation DTOs for the workspaces module
+// Request validation DTOs for the workspaces module
 import { IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 import { JSONSchema } from "class-validator-jsonschema";
 import type { CategoryType, SourceType } from "../../../../shared/interfaces/model.js";
@@ -59,5 +59,5 @@ export class RenameFileDto {
   newPath!: string;
 }
 
-// Added by AI: DTO for renaming/moving a folder inside a workspace
+// DTO for renaming/moving a folder inside a workspace
 export class RenameFolderDto extends RenameFileDto {}

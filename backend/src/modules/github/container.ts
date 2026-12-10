@@ -1,4 +1,4 @@
-// Added by AI: InversifyJS container module for GitHub integration
+// InversifyJS container module for GitHub integration
 import { ContainerModule } from "inversify";
 import { GITHUB_TYPES } from "./types.js";
 import { GithubService } from "./services/GithubService.js";

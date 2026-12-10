@@ -1,4 +1,4 @@
-// Added by AI: Monaco CompletionItemProvider for relative import path suggestions (e.g. import X from "../component/button")
+// Monaco CompletionItemProvider for relative import path suggestions (e.g. import X from "../component/button")
 import type { Monaco } from '@monaco-editor/react';
 import type { WorkspaceFileMeta } from './buildFileTree';
 

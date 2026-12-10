@@ -1,4 +1,4 @@
-// Added by AI: shadcn/ui Card and Badge primitives
+// shadcn/ui Card and Badge primitives
 import type { HTMLAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';

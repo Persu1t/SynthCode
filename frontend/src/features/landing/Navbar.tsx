@@ -1,4 +1,4 @@
-// Added by AI: Wired landing Navbar with Auth state and shadcn Button links to /login, /register, and /dashboard
+// Wired landing Navbar with Auth state and shadcn Button links to /login, /register, and /dashboard
 import { Link } from '@tanstack/react-router';
 import { Logo } from '@/components/Logo';
 import { StatusPill } from '@/components/StatusPill';
@@ -14,14 +14,16 @@ export function Navbar() {
         <Link to="/" aria-label="SynthCode home">
           <Logo />
         </Link>
-        <nav aria-label="Primary" className="flex items-center gap-5 text-sm">
+        <nav aria-label="Primary" className="flex items-center gap-3 sm:gap-5 text-sm">
           <a href="#features" className="hidden text-slate hover:text-ink transition-colors md:inline">
             Features
           </a>
           <a href="#how-it-works" className="hidden text-slate hover:text-ink transition-colors md:inline">
             How it works
           </a>
-          <StatusPill />
+          <div className="hidden sm:block">
+            <StatusPill />
+          </div>
           {user ? (
             <Link to="/dashboard" className={buttonVariants({ size: 'sm' })}>
               Open Dashboard

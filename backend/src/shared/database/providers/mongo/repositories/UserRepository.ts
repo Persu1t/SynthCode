@@ -110,7 +110,7 @@ export class UserRepository implements IUserRepository {
     }
   }
 
-  // Added by AI: Save or clear encrypted GitHub token and username
+  // Save or clear encrypted GitHub token and username
   async updateGithubCredentials(
     id: ObjectId,
     githubToken: string | null,

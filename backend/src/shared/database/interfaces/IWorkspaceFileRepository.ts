@@ -1,4 +1,4 @@
-// Added by AI: Repository interface for workspace_files collection
+// Repository interface for workspace_files collection
 import type { ObjectId } from "mongodb";
 import type { WorkspaceFile } from "../../interfaces/model.js";
 
@@ -40,6 +40,6 @@ export interface IWorkspaceFileRepository {
   computeStats(workspaceId: ObjectId): Promise<WorkspaceStats>;
   deleteFolderInWorkspace(workspaceId: ObjectId, folderPath: string): Promise<number>;
   renameFolderInWorkspace(workspaceId: ObjectId, oldPath: string, newPath: string): Promise<number>;
-  // Added by AI: Fetch all files including content for GitHub push / repo creation
+  // Fetch all files including content for GitHub push / repo creation
   listAllFilesWithContent(workspaceId: ObjectId): Promise<WorkspaceFile[]>;
 }

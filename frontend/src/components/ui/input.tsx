@@ -1,4 +1,4 @@
-// Added by AI: shadcn/ui Input component
+// shadcn/ui Input component
 import type { InputHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 

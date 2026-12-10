@@ -1,4 +1,4 @@
-// Added by AI: Validation DTOs for all GitHub endpoints
+// Validation DTOs for all GitHub endpoints
 import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 import { JSONSchema } from "class-validator-jsonschema";
 

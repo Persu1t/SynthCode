@@ -1,4 +1,4 @@
-// Added by AI: Workspace service interface and response types
+// Workspace service interface and response types
 import type { CategoryType, SourceType } from "../../../shared/interfaces/model.js";
 import type { WorkspaceFileMeta } from "../../../shared/database/interfaces/IWorkspaceFileRepository.js";
 import type {
@@ -17,7 +17,7 @@ export interface WorkspaceResponse {
   category: CategoryType | null;
   fileCount: number;
   totalBytes: number;
-  // Added by AI: Include linked GitHub repo metadata in workspace responses
+  // Include linked GitHub repo metadata in workspace responses
   github: {
     owner: string;
     repo: string;
@@ -63,7 +63,7 @@ export interface IWorkspaces {
   upsertFile(userId: string, workspaceId: string, dto: UpsertFileDto): Promise<WorkspaceFileResponse>;
   renameFile(userId: string, workspaceId: string, dto: RenameFileDto): Promise<{ message: string; filePath: string }>;
   deleteFile(userId: string, workspaceId: string, filePath: string): Promise<{ message: string }>;
-  // Added by AI: Folder rename and delete service methods
+  // Folder rename and delete service methods
   renameFolder(userId: string, workspaceId: string, dto: RenameFolderDto): Promise<{ message: string; folderPath: string; updatedCount: number }>;
   deleteFolder(userId: string, workspaceId: string, folderPath: string): Promise<{ message: string; deletedCount: number }>;
 }

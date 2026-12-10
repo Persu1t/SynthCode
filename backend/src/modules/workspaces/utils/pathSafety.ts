@@ -1,4 +1,4 @@
-// Added by AI: Path normalization, safety checks, ignore rules, binary detection, and Monaco language inference
+// Path normalization, safety checks, ignore rules, binary detection, and Monaco language inference
 
 const IGNORED_SEGMENTS = new Set([
   "node_modules",
@@ -20,7 +20,7 @@ const IGNORED_FILENAMES = new Set([
   "Thumbs.db",
 ]);
 
-// Added by AI: Secret env files (allowed in workspace editor, excluded from GitHub push/import)
+// Secret env files (allowed in workspace editor, excluded from GitHub push/import)
 const SECRET_ENV_FILENAMES = new Set([
   ".env",
   ".env.local",

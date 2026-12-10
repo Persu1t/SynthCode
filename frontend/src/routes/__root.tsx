@@ -1,4 +1,4 @@
-// Added by AI: Wrapped root app with AuthProvider
+// Wrapped root app with AuthProvider
 import { Link, Outlet, createRootRoute } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/features/auth/AuthContext';

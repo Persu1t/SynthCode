@@ -1,4 +1,4 @@
-// Added by AI: Complete GitHub service interface and response types
+// Complete GitHub service interface and response types
 import type {
   CreateBranchDto,
   CreateGithubRepoDto,
@@ -29,7 +29,7 @@ export interface CreateGithubRepoResponse extends PushChangesResponse {
   repo: string;
 }
 
-// Added by AI: Types for GitHub Pull, Change Tracking, and File Diff
+// Types for GitHub Pull, Change Tracking, and File Diff
 export interface PullLatestResponse {
   branch: string;
   pulledCount: number;
@@ -57,7 +57,7 @@ export interface FileDiffResponse {
 }
 
 export interface IGithubService {
-  // Added by AI: GitHub OAuth URL generator and callback handler
+  // GitHub OAuth URL generator and callback handler
   getOAuthUrl(userId: string, returnTo?: string): { url: string };
   handleOAuthCallback(code: string, state: string): Promise<{ redirectUrl: string }>;
   connectGithub(userId: string, token: string): Promise<GithubStatusResponse>;

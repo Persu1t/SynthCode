@@ -1,4 +1,4 @@
-// Added by AI: Full typed API client with Bearer JWT auth and automatic 401 refresh
+// Full typed API client with Bearer JWT auth and automatic 401 refresh
 import { env } from '@/config/env';
 
 const ACCESS_TOKEN_KEY = 'synthcode_access_token';
@@ -27,7 +27,7 @@ export class ApiError extends Error {
   }
 }
 
-// Added by AI: Deduplicate concurrent 401 refresh calls so refresh-token rotation never races
+// Deduplicate concurrent 401 refresh calls so refresh-token rotation never races
 let refreshPromise: Promise<string | null> | null = null;
 
 async function tryRefreshAccessToken(): Promise<string | null> {
@@ -92,7 +92,7 @@ async function request<T>(
     headers,
   });
 
-  // Added by AI: Allow auto-refresh on /api/auth/me (and all protected routes), skip only public auth routes
+  // Allow auto-refresh on /api/auth/me (and all protected routes), skip only public auth routes
   if (response.status === 401 && retryOn401 && !NO_REFRESH_PATHS.has(path)) {
     const newToken = await tryRefreshAccessToken();
     if (newToken) {

@@ -27,7 +27,7 @@ export interface IUserRepository {
   updatePassword(id: ObjectId, password: string, updatedAt: Date): Promise<boolean>;
   updateUsername(id: ObjectId, username: string, updatedAt: Date): Promise<boolean>;
   updateOtpData(id: ObjectId, otpHash: string | null, optExpiry: Date | null): Promise<boolean>;
-  // Added by AI: Save or clear encrypted GitHub PAT and username
+  // Save or clear encrypted GitHub PAT and username
   updateGithubCredentials(
     id: ObjectId,
     githubToken: string | null,

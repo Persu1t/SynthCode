@@ -1,4 +1,4 @@
-// Added by AI: Auto-loaded exports for loadAppModules()
+// Auto-loaded exports for loadAppModules()
 import type { ContainerModule } from "inversify";
 import { GithubController } from "./controllers/GithubController.js";
 import { githubContainerModule } from "./container.js";

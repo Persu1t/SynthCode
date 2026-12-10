@@ -1,4 +1,4 @@
-// Added by AI: Register page wired to /api/auth/register -> redirects to /verify-email
+// Register page wired to /api/auth/register -> redirects to /verify-email
 import { useState, type FormEvent } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { AuthLayout } from '@/features/auth/AuthLayout';

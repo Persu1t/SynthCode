@@ -1,4 +1,4 @@
-// Added by AI: Workspace business logic (CRUD, template hydration, ZIP upload, and file operations)
+// Workspace business logic (CRUD, template hydration, ZIP upload, and file operations)
 import { inject, injectable } from "inversify";
 import { ObjectId } from "mongodb";
 import { unzipSync } from "fflate";
@@ -318,7 +318,7 @@ export class WorkspacesService implements IWorkspaces {
       workspaceId,
     );
     const normalized = normalizeWorkspacePath(dto.path);
-    // Added by AI: Allow creating/editing .env files inside the workspace (still excluded from GitHub pushes)
+    // Allow creating/editing .env files inside the workspace (still excluded from GitHub pushes)
     if (!normalized || shouldIgnorePath(normalized, { allowEnv: true })) {
       throw new BadRequestError("Invalid or disallowed file path");
     }
@@ -403,7 +403,7 @@ export class WorkspacesService implements IWorkspaces {
     return { message: "File deleted successfully" };
   }
 
-  // Added by AI: Rename/move a folder and all nested files inside a workspace
+  // Rename/move a folder and all nested files inside a workspace
   async renameFolder(
     userId: string,
     workspaceId: string,
@@ -439,7 +439,7 @@ export class WorkspacesService implements IWorkspaces {
     };
   }
 
-  // Added by AI: Recursively delete a folder and all nested files, then sync workspace stats
+  // Recursively delete a folder and all nested files, then sync workspace stats
   async deleteFolder(
     userId: string,
     workspaceId: string,
