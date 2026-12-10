@@ -21,7 +21,7 @@ import type {
   RegisterDto,
   LoginDto,
 } from "../classes/validators/AuthValidators.js";
-// Added by AI: Replaced utils/crypto with jsonwebtoken, bcryptjs, and getJwtSecret
+// Replaced utils/crypto with jsonwebtoken, bcryptjs, and getJwtSecret
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import { getJwtSecret } from "../../../config/index.js";
 import { UserRole } from "../../../shared/interfaces/model.js";
@@ -30,7 +30,7 @@ import { IEmailService } from "../interfaces/IEmailService.js";
 import { createHash, randomInt, randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
 
-// Added by AI: Token TTL constants moved into AuthService (after removing utils/crypto.ts)
+// Token TTL constants moved into AuthService (after removing utils/crypto.ts)
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 const BCRYPT_SALT_ROUNDS = 12;
@@ -47,12 +47,12 @@ export class AuthService implements IAuthService {
     private readonly emailService: IEmailService,
   ) {}
 
-  // Added by AI: Deterministic SHA-256 hash for looking up stored session/reset tokens in MongoDB
+  // Deterministic SHA-256 hash for looking up stored session/reset tokens in MongoDB
   private hashToken(token: string): string {
     return createHash("sha256").update(token).digest("hex");
   }
 
-  // Added by AI: Sign a JWT refresh token with a unique jti so rotated tokens are always distinct
+  // Sign a JWT refresh token with a unique jti so rotated tokens are always distinct
   private signRefreshToken(user: UserRecord): string {
     return jwt.sign(
       {
@@ -191,7 +191,7 @@ SynthCode Team
       user = await this.userRepository.createAuthUser({
         email,
         username,
-        // Added by AI: Hash password directly with bcrypt
+        // Hash password directly with bcrypt
         password: await bcrypt.hash(input.password, BCRYPT_SALT_ROUNDS),
         verified: false,
         role: UserRole.USER,
@@ -252,7 +252,7 @@ SynthCode Team
     const user = await this.userRepository.findByEmail(
       input.email.trim().toLowerCase(),
     );
-    // Added by AI: Compare password directly with bcrypt
+    // Compare password directly with bcrypt
     if (!user || !(await bcrypt.compare(input.password, user.password))) {
       throw new UnauthorizedError("Invalid email or password");
     }
@@ -266,7 +266,7 @@ SynthCode Team
     if (user.isBlocked)
       throw new ForbiddenError("This account has been blocked");
 
-    // Added by AI: Issue JWT refresh token and store its hash in auth_sessions
+    // Issue JWT refresh token and store its hash in auth_sessions
     const refreshToken = this.signRefreshToken(user);
     await this.authRepository.createSession({
       userId: user._id,
@@ -281,7 +281,7 @@ SynthCode Team
     user: UserRecord,
     refreshToken: string,
   ): AuthTokenResponse {
-    // Added by AI: Sign JWT access token directly using jsonwebtoken (HS256)
+    // Sign JWT access token directly using jsonwebtoken (HS256)
     const accessToken = jwt.sign(
       {
         sub: user._id.toString(),
@@ -306,7 +306,7 @@ SynthCode Team
   }
 
   async refresh(rawRefreshToken: string): Promise<AuthTokenResponse> {
-    // Added by AI: Verify refresh JWT signature, algorithm, type, and expiration before rotating session
+    // Verify refresh JWT signature, algorithm, type, and expiration before rotating session
     try {
       const decoded = jwt.verify(rawRefreshToken, getJwtSecret(), {
         algorithms: ["HS256"],
@@ -331,7 +331,7 @@ SynthCode Team
       throw new UnauthorizedError("Account is unavailable");
     }
 
-    // Added by AI: Sign a new JWT refresh token on rotation
+    // Sign a new JWT refresh token on rotation
     const newRefreshToken = this.signRefreshToken(user);
     const rotated = await this.authRepository.rotateSession(
       session._id,
@@ -397,7 +397,7 @@ SynthCode Team
 
     const changed = await this.userRepository.updatePassword(
       record.userId,
-      // Added by AI: Hash new password directly with bcrypt
+      // Hash new password directly with bcrypt
       await bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS),
       new Date(),
     );

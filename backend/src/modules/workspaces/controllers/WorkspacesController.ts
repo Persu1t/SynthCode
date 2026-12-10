@@ -1,4 +1,4 @@
-// Added by AI: Workspaces REST controller (CRUD, ZIP upload, and file operations)
+// Workspaces REST controller (CRUD, ZIP upload, and file operations)
 import { inject, injectable } from "inversify";
 import multer from "multer";
 import {
@@ -26,6 +26,7 @@ import type { IWorkspaces } from "../interfaces/IWorkspaces.js";
 import {
   CreateWorkspaceDto,
   RenameFileDto,
+  RenameFolderDto,
   UpsertFileDto,
 } from "../classes/validators/WorkspaceValidators.js";
 
@@ -108,6 +109,7 @@ export class WorkspacesController {
       },
     },
   })
+
   uploadZip(@Param("id") id: string, @Req() req: UploadedFileRequest) {
     if (!req.file?.buffer) {
       throw new BadRequestError('Missing ZIP file in form field "file"');
@@ -161,6 +163,7 @@ export class WorkspacesController {
       },
     },
   })
+  
   renameFile(
     @Param("id") id: string,
     @Body() body: RenameFileDto,
@@ -177,5 +180,36 @@ export class WorkspacesController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.workspacesService.deleteFile(req.authUser!.id, id, filePath);
+  }
+
+  // Folder rename and recursive delete endpoints
+  @Patch("/:id/folders/rename")
+  @OpenAPI({
+    summary: "Rename or move a folder and all nested files inside a workspace",
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: { $ref: "#/components/schemas/RenameFolderDto" },
+        },
+      },
+    },
+  })
+  renameFolder(
+    @Param("id") id: string,
+    @Body() body: RenameFolderDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.workspacesService.renameFolder(req.authUser!.id, id, body);
+  }
+
+  @Delete("/:id/folders")
+  @OpenAPI({ summary: "Delete a folder and all nested files from a workspace" })
+  deleteFolder(
+    @Param("id") id: string,
+    @QueryParam("path", { required: true }) folderPath: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.workspacesService.deleteFolder(req.authUser!.id, id, folderPath);
   }
 }

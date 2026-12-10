@@ -1,14 +1,14 @@
 import { ObjectId } from "mongodb";
 
-export type AuthTokenPurpose = 'email_verification' | 'password_reset';
+export type AuthTokenPurpose = "email_verification" | "password_reset";
 
 export enum UserRole {
   ADMIN = "admin",
   USER = "user",
 }
 
-export type SourceType = 'blank' | 'template' | 'upload';
-export type CategoryType = 'frontend' | 'backend' | 'fullstack'
+export type SourceType = "blank" | "template" | "upload" | "github";
+export type CategoryType = "frontend" | "backend" | "fullstack";
 export interface IUser {
   _id?: ObjectId | null;
   email: string;
@@ -17,8 +17,10 @@ export interface IUser {
   verified: boolean;
   role: UserRole;
   isBlocked: boolean;
+  githubToken?: string | null;
+  githubUsername?: string | null;
   otpHash?: string | null;
-  otpExpiry?:Date | null;
+  otpExpiry?: Date | null;
 }
 
 export interface AuthSessionRecord {
@@ -40,21 +42,25 @@ export interface AuthTokenRecord {
   usedAt?: Date;
 }
 
-
 export interface Workspaces {
   _id?: ObjectId | null;
   ownerId: ObjectId | null;
   name: string;
   description?: string;
-  source? : SourceType;
+  source?: SourceType;
   templateId: string | null;
   category: CategoryType | null;
   fileCount: number;
   totalBytes: number;
+  github?: {
+    owner: string;
+    repo: string;
+    branch: string;
+    htmlUrl: string;
+  } | null;
   createdAt: Date;
   updatedAt: Date;
 }
-
 
 export interface WorkspaceFile {
   _id?: ObjectId | null;

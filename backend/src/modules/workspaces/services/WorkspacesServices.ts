@@ -1,4 +1,4 @@
-// Added by AI: Workspace business logic (CRUD, template hydration, ZIP upload, and file operations)
+// Workspace business logic (CRUD, template hydration, ZIP upload, and file operations)
 import { inject, injectable } from "inversify";
 import { ObjectId } from "mongodb";
 import { unzipSync } from "fflate";
@@ -29,6 +29,7 @@ import type {
 import type {
   CreateWorkspaceDto,
   RenameFileDto,
+  RenameFolderDto,
   UpsertFileDto,
 } from "../classes/validators/WorkspaceValidators.js";
 import {
@@ -68,6 +69,7 @@ export class WorkspacesService implements IWorkspaces {
       category: ws.category ?? null,
       fileCount: ws.fileCount,
       totalBytes: ws.totalBytes,
+      github: ws.github ?? null,
       createdAt: ws.createdAt,
       updatedAt: ws.updatedAt,
     };
@@ -316,7 +318,8 @@ export class WorkspacesService implements IWorkspaces {
       workspaceId,
     );
     const normalized = normalizeWorkspacePath(dto.path);
-    if (!normalized || shouldIgnorePath(normalized)) {
+    // Allow creating/editing .env files inside the workspace (still excluded from GitHub pushes)
+    if (!normalized || shouldIgnorePath(normalized, { allowEnv: true })) {
       throw new BadRequestError("Invalid or disallowed file path");
     }
 
@@ -355,7 +358,7 @@ export class WorkspacesService implements IWorkspaces {
     const oldNormalized = normalizeWorkspacePath(dto.oldPath);
     const newNormalized = normalizeWorkspacePath(dto.newPath);
 
-    if (!oldNormalized || !newNormalized || shouldIgnorePath(newNormalized)) {
+    if (!oldNormalized || !newNormalized || shouldIgnorePath(newNormalized, { allowEnv: true })) {
       throw new BadRequestError("Invalid file path");
     }
 
@@ -398,5 +401,65 @@ export class WorkspacesService implements IWorkspaces {
 
     await this.syncStats(workspaceObjectId);
     return { message: "File deleted successfully" };
+  }
+
+  // Rename/move a folder and all nested files inside a workspace
+  async renameFolder(
+    userId: string,
+    workspaceId: string,
+    dto: RenameFolderDto,
+  ): Promise<{ message: string; folderPath: string; updatedCount: number }> {
+    const { workspaceObjectId } = await this.getOwnedWorkspace(userId, workspaceId);
+    const oldNormalized = normalizeWorkspacePath(dto.oldPath.replace(/\/+$/, ""));
+    const newNormalized = normalizeWorkspacePath(dto.newPath.replace(/\/+$/, ""));
+
+    if (!oldNormalized || !newNormalized || shouldIgnorePath(newNormalized)) {
+      throw new BadRequestError("Invalid folder path");
+    }
+    if (oldNormalized === newNormalized) {
+      return { message: "Folder path unchanged", folderPath: newNormalized, updatedCount: 0 };
+    }
+    if (newNormalized.startsWith(`${oldNormalized}/`)) {
+      throw new BadRequestError("Cannot move a folder inside itself");
+    }
+
+    const updatedCount = await this.fileRepository.renameFolderInWorkspace(
+      workspaceObjectId,
+      oldNormalized,
+      newNormalized,
+    );
+    if (updatedCount === 0) {
+      throw new NotFoundError(`Folder "${oldNormalized}" not found`);
+    }
+
+    return {
+      message: "Folder renamed successfully",
+      folderPath: newNormalized,
+      updatedCount,
+    };
+  }
+
+  // Recursively delete a folder and all nested files, then sync workspace stats
+  async deleteFolder(
+    userId: string,
+    workspaceId: string,
+    folderPath: string,
+  ): Promise<{ message: string; deletedCount: number }> {
+    const { workspaceObjectId } = await this.getOwnedWorkspace(userId, workspaceId);
+    const normalized = normalizeWorkspacePath(folderPath.replace(/\/+$/, ""));
+    if (!normalized) {
+      throw new BadRequestError("Invalid folder path");
+    }
+
+    const deletedCount = await this.fileRepository.deleteFolderInWorkspace(
+      workspaceObjectId,
+      normalized,
+    );
+    if (deletedCount === 0) {
+      throw new NotFoundError(`Folder "${normalized}" not found`);
+    }
+
+    await this.syncStats(workspaceObjectId);
+    return { message: "Folder deleted successfully", deletedCount };
   }
 }

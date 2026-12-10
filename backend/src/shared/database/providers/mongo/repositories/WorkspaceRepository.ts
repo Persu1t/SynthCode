@@ -1,15 +1,15 @@
 import { Collection, ObjectId, OptionalId } from "mongodb";
 import { IWorkSpaceRepository, WorkspaceData } from "../../../interfaces/IWorkspaceRepository.js";
 import { Workspaces } from "../../../../interfaces/model.js";
-// Added by AI: Added injectable decorator required by InversifyJS
+// Added injectable decorator required by InversifyJS
 import { inject, injectable } from "inversify";
 import { GLOBAL_TYPES } from "../../../../../types.js";
 import { MongoDatabase } from "../Mongodatabase.js";
 
-// Added by AI: Required so InversifyJS can instantiate WorkspaceRepository
+// Required so InversifyJS can instantiate WorkspaceRepository
 @injectable()
 export class WorkspaceRepository implements IWorkSpaceRepository {
-  // Added by AI: OptionalId lets MongoDB auto-generate _id on insertOne
+  // OptionalId lets MongoDB auto-generate _id on insertOne
   private workspaces!: Collection<OptionalId<Workspaces>>;
   private initialized?: Promise<void>;
 
@@ -24,11 +24,11 @@ export class WorkspaceRepository implements IWorkSpaceRepository {
         this.workspaces =
           await this.database.getCollection<OptionalId<Workspaces>>("workspaces");
         await Promise.all([
-          // Added by AI: Non-unique compound index so one user can own multiple workspaces
+          // Non-unique compound index so one user can own multiple workspaces
           this.workspaces.createIndex({ ownerId: 1, updatedAt: -1 }),
         ]);
       })().catch((err) => {
-        // Added by AI: Reset on failure so a transient DB error doesn't permanently break the repo
+        // Reset on failure so a transient DB error doesn't permanently break the repo
         this.initialized = undefined;
         throw err;
       });
@@ -36,7 +36,7 @@ export class WorkspaceRepository implements IWorkSpaceRepository {
     await this.initialized;
   }
 
-  // Added by AI: Creates a new workspace initialized with fileCount: 0 and totalBytes: 0
+  // Creates a new workspace initialized with fileCount: 0 and totalBytes: 0
   async createWorkspace(workspaceData: WorkspaceData): Promise<Workspaces> {
     await this.init();
     const now = new Date();
@@ -61,7 +61,7 @@ export class WorkspaceRepository implements IWorkSpaceRepository {
     return created as Workspaces;
   }
 
-  // Added by AI: Return full Workspaces records sorted by most recently updated
+  // Return full Workspaces records sorted by most recently updated
   async getAllWorkspaces(ownerId: ObjectId): Promise<Workspaces[]> {
     await this.init();
     try {
@@ -76,7 +76,7 @@ export class WorkspaceRepository implements IWorkSpaceRepository {
     }
   }
 
-  // Added by AI: Return full Workspaces record
+  // Return full Workspaces record
   async getWorkspaceById(workspaceId: ObjectId): Promise<Workspaces | null> {
     await this.init();
     try {
@@ -118,4 +118,18 @@ export class WorkspaceRepository implements IWorkSpaceRepository {
     }
   }
 
+  // Link or update GitHub repo/branch metadata on a workspace
+  async updateWorkspaceGithubMeta(
+    workspaceId: ObjectId,
+    github: Workspaces["github"],
+  ): Promise<void> {
+    await this.init();
+    const result = await this.workspaces.updateOne(
+      { _id: workspaceId },
+      { $set: { github: github ?? null, updatedAt: new Date() } },
+    );
+    if (result.matchedCount === 0) {
+      throw new Error(`Workspace with ID ${workspaceId} not found`);
+    }
+  }
 }

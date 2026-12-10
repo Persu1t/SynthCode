@@ -1,4 +1,4 @@
-// Added by AI: Path normalization, safety checks, ignore rules, binary detection, and Monaco language inference
+// Path normalization, safety checks, ignore rules, binary detection, and Monaco language inference
 
 const IGNORED_SEGMENTS = new Set([
   "node_modules",
@@ -18,8 +18,13 @@ const IGNORED_SEGMENTS = new Set([
 const IGNORED_FILENAMES = new Set([
   ".DS_Store",
   "Thumbs.db",
+]);
+
+// Secret env files (allowed in workspace editor, excluded from GitHub push/import)
+const SECRET_ENV_FILENAMES = new Set([
   ".env",
   ".env.local",
+  ".env.development",
   ".env.production",
 ]);
 
@@ -88,14 +93,24 @@ export function normalizeWorkspacePath(rawPath: string): string | null {
   return segments.join("/");
 }
 
+/** Returns true if the file is a secret .env file (not .env.example). */
+export function isEnvSecretFile(normalizedPath: string): boolean {
+  const fileName = normalizedPath.split("/").pop() ?? normalizedPath;
+  return SECRET_ENV_FILENAMES.has(fileName);
+}
+
 /** Returns true if the path belongs to an ignored folder or sensitive/OS file. */
-export function shouldIgnorePath(normalizedPath: string): boolean {
+export function shouldIgnorePath(
+  normalizedPath: string,
+  options: { allowEnv?: boolean } = {},
+): boolean {
   const segments = normalizedPath.split("/");
   for (const segment of segments) {
     if (IGNORED_SEGMENTS.has(segment)) return true;
   }
   const fileName = segments[segments.length - 1];
   if (IGNORED_FILENAMES.has(fileName)) return true;
+  if (!options.allowEnv && SECRET_ENV_FILENAMES.has(fileName)) return true;
   return false;
 }
 

@@ -29,7 +29,7 @@ export const configService = {
   pass: process.env.SMTP_PASS || ""
 }
 
-// Added by AI: Shared JWT secret helper used by AuthService and AuthMiddleware
+// Shared JWT secret helper used by AuthService and AuthMiddleware
 export function getJwtSecret(): string {
   const secret = process.env.AUTH_JWT_SECRET;
   if (secret && secret.length >= 32) return secret;

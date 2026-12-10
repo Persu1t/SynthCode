@@ -109,4 +109,18 @@ export class UserRepository implements IUserRepository {
       this.throwConflict(err);
     }
   }
+
+  // Save or clear encrypted GitHub token and username
+  async updateGithubCredentials(
+    id: ObjectId,
+    githubToken: string | null,
+    githubUsername: string | null,
+  ): Promise<boolean> {
+    await this.init();
+    const result = await this.users.updateOne(
+      { _id: id },
+      { $set: { githubToken, githubUsername, updatedAt: new Date() } },
+    );
+    return result.matchedCount === 1;
+  }
 }
