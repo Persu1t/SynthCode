@@ -1,4 +1,5 @@
 // Complete GitHub service interface and response types
+import { ObjectId } from "mongodb";
 import type {
   CreateBranchDto,
   CreateGithubRepoDto,
@@ -31,7 +32,7 @@ export interface CreateGithubRepoResponse extends PushChangesResponse {
 
 // Types for GitHub Pull, Change Tracking, and File Diff
 export interface PullLatestResponse {
-  branch: string;
+  branch?: string;
   pulledCount: number;
   fileCount: number;
   totalBytes: number;
@@ -65,7 +66,13 @@ export interface IGithubService {
   createBranch(userId: string, workspaceId: string, dto: CreateBranchDto): Promise<CreateBranchResponse>;
   pushChanges(userId: string, workspaceId: string, dto: PushChangesDto): Promise<PushChangesResponse>;
   createRepoAndPush(userId: string, workspaceId: string, dto: CreateGithubRepoDto): Promise<CreateGithubRepoResponse>;
-  pullLatest(userId: string, workspaceId: string): Promise<PullLatestResponse>;
+  pullLatest(userId: string, workspaceId: string, sourceBranch?: string): Promise<PullLatestResponse>;
   getChanges(userId: string, workspaceId: string): Promise<WorkspaceChangesResponse>;
   getFileDiff(userId: string, workspaceId: string, filePath: string): Promise<FileDiffResponse>;
+  getBranchesOfRepo(userId: string, workspaceId: string): Promise<string[]>;
+  gitCheckoutToBranch(userId: string, workspaceId: string, branch: string): Promise<any>;
+  pullLatestMain(
+      userId: string,
+      workspaceId: string,
+    ): Promise<PullLatestResponse>
 }

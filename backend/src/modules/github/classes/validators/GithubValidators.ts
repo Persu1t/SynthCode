@@ -38,6 +38,12 @@ export class PushChangesDto {
   @IsString()
   @MaxLength(100)
   branch?: string;
+
+  @JSONSchema({ description: "Paths of files in staging area", example: "App.ts" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  paths?: string[];
 }
 
 export class CreateGithubRepoDto {
