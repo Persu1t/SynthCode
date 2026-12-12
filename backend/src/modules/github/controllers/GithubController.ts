@@ -29,7 +29,8 @@ import {
 
 @OpenAPI({
   tags: ["GitHub"],
-  description: "1-click GitHub OAuth, browse repositories, import into workspaces, create branches, and push commits",
+  description:
+    "1-click GitHub OAuth, browse repositories, import into workspaces, create branches, and push commits",
 })
 @JsonController("/github")
 @injectable()
@@ -46,11 +47,11 @@ export class GithubController {
     summary: "Get GitHub OAuth authorization URL",
     security: [{ bearerAuth: [] }],
   })
-  getOAuthUrl(
+  async getOAuthUrl(
     @QueryParam("returnTo") returnTo: string | undefined,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.githubService.getOAuthUrl(req.authUser!.id, returnTo);
+    return await this.githubService.getOAuthUrl(req.authUser!.id, returnTo);
   }
 
   // Public OAuth callback — GitHub redirects the browser here with ?code=...&state=...
@@ -64,7 +65,10 @@ export class GithubController {
     if (!code || !state) {
       throw new BadRequestError("Missing code or state parameter from GitHub");
     }
-    const { redirectUrl } = await this.githubService.handleOAuthCallback(code, state);
+    const { redirectUrl } = await this.githubService.handleOAuthCallback(
+      code,
+      state,
+    );
     res.redirect(redirectUrl);
     return res;
   }
@@ -72,7 +76,8 @@ export class GithubController {
   @Post("/connect")
   @UseBefore(AuthMiddleware)
   @OpenAPI({
-    summary: "Connect your GitHub account using a Personal Access Token (optional fallback)",
+    summary:
+      "Connect your GitHub account using a Personal Access Token (optional fallback)",
     security: [{ bearerAuth: [] }],
     requestBody: {
       required: true,
@@ -83,8 +88,11 @@ export class GithubController {
       },
     },
   })
-  connect(@Body() body: ConnectGithubDto, @Req() req: AuthenticatedRequest) {
-    return this.githubService.connectGithub(req.authUser!.id, body.token);
+  async connect(
+    @Body() body: ConnectGithubDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return await this.githubService.connectGithub(req.authUser!.id, body.token);
   }
 
   @Get("/status")
@@ -93,8 +101,26 @@ export class GithubController {
     summary: "Check whether the current user has GitHub connected",
     security: [{ bearerAuth: [] }],
   })
-  status(@Req() req: AuthenticatedRequest) {
-    return this.githubService.getStatus(req.authUser!.id);
+  async status(@Req() req: AuthenticatedRequest) {
+    return await this.githubService.getStatus(req.authUser!.id);
+  }
+
+  @Get("/workspaces/:id/branches")
+  @UseBefore(AuthMiddleware)
+  @OpenAPI({
+    summary: "Gets all the branches related to the repos",
+    security: [{ bearerAuth: [] }],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: { $ref: "#/components/schemas/CreateBranchDto" },
+        },
+      },
+    },
+  })
+  async getBranches(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return await this.githubService.getBranchesOfRepo(req.authUser!.id, id);
   }
 
   @Post("/workspaces/:id/branches")
@@ -111,12 +137,12 @@ export class GithubController {
       },
     },
   })
-  createBranch(
+  async createBranch(
     @Param("id") id: string,
     @Body() body: CreateBranchDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.githubService.createBranch(req.authUser!.id, id, body);
+    return await this.githubService.createBranch(req.authUser!.id, id, body);
   }
 
   @Post("/workspaces/:id/push")
@@ -133,18 +159,19 @@ export class GithubController {
       },
     },
   })
-  pushChanges(
+  async pushChanges(
     @Param("id") id: string,
     @Body() body: PushChangesDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.githubService.pushChanges(req.authUser!.id, id, body);
+    return await this.githubService.pushChanges(req.authUser!.id, id, body);
   }
 
   @Post("/workspaces/:id/create-repo")
   @UseBefore(AuthMiddleware)
   @OpenAPI({
-    summary: "Create a new GitHub repository and push all workspace files as the initial commit",
+    summary:
+      "Create a new GitHub repository and push all workspace files as the initial commit",
     security: [{ bearerAuth: [] }],
     requestBody: {
       required: true,
@@ -155,34 +182,45 @@ export class GithubController {
       },
     },
   })
-  createRepoAndPush(
+  async createRepoAndPush(
     @Param("id") id: string,
     @Body() body: CreateGithubRepoDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.githubService.createRepoAndPush(req.authUser!.id, id, body);
+    const data = await this.githubService.createRepoAndPush(
+      req.authUser!.id,
+      id,
+      body,
+    );
+    return data;
   }
 
-  // Pull latest changes from linked GitHub branch
+  // Pull latest changes from linked GitHub branch (or an explicit ?branch=main)
   @Post("/workspaces/:id/pull")
   @UseBefore(AuthMiddleware)
   @OpenAPI({
-    summary: "Pull latest files from the linked GitHub branch into the workspace",
+    summary:
+      "Pull latest files from the linked GitHub branch (or optional ?branch=main) into the workspace",
     security: [{ bearerAuth: [] }],
   })
-  pullLatest(@Param("id") id: string, @Req() req: AuthenticatedRequest) {
-    return this.githubService.pullLatest(req.authUser!.id, id);
+  async pullLatest(
+    @Param("id") id: string,
+    @QueryParam("branch") branch: string | undefined,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return await this.githubService.pullLatest(req.authUser!.id, id, branch);
   }
 
   // List added, modified, and deleted files compared to GitHub branch HEAD
   @Get("/workspaces/:id/changes")
   @UseBefore(AuthMiddleware)
   @OpenAPI({
-    summary: "Track file changes (added, modified, deleted) against the linked GitHub branch",
+    summary:
+      "Track file changes (added, modified, deleted) against the linked GitHub branch",
     security: [{ bearerAuth: [] }],
   })
-  getChanges(@Param("id") id: string, @Req() req: AuthenticatedRequest) {
-    return this.githubService.getChanges(req.authUser!.id, id);
+  async getChanges(@Param("id") id: string, @Req() req: AuthenticatedRequest) {
+    return await this.githubService.getChanges(req.authUser!.id, id);
   }
 
   // Get old (GitHub HEAD) vs new (workspace) content for side-by-side diff
@@ -192,11 +230,44 @@ export class GithubController {
     summary: "Get old vs new file content for side-by-side diff view",
     security: [{ bearerAuth: [] }],
   })
-  getFileDiff(
+  async getFileDiff(
     @Param("id") id: string,
     @QueryParam("path", { required: true }) filePath: string,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.githubService.getFileDiff(req.authUser!.id, id, filePath);
+    return await this.githubService.getFileDiff(req.authUser!.id, id, filePath);
+  }
+
+  // Switch workspace to another GitHub branch (rejects with 409 if uncommitted changes exist)
+  @Post("/workspaces/:id/checkout")
+  @UseBefore(AuthMiddleware)
+  @OpenAPI({
+    summary: "Switch workspace to another GitHub branch",
+    security: [{ bearerAuth: [] }],
+  })
+  async gitCheckoutToBranch(
+    @Param("id") id: string,
+    @QueryParam("branch", { required: true }) branch: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return await this.githubService.gitCheckoutToBranch(
+      req.authUser!.id,
+      id,
+      branch,
+    );
+  }
+
+  @Post("/workspaces/:id/main/pull")
+  @UseBefore(AuthMiddleware)
+  @OpenAPI({
+    summary:
+      "Pull latest files from the linked GitHub branch into the workspace",
+    security: [{ bearerAuth: [] }],
+  })
+  async pullLatestMain(
+    @Param("id") id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return await this.githubService.pullLatestMain(req.authUser!.id, id);
   }
 }

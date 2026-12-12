@@ -42,4 +42,5 @@ export interface IWorkspaceFileRepository {
   renameFolderInWorkspace(workspaceId: ObjectId, oldPath: string, newPath: string): Promise<number>;
   // Fetch all files including content for GitHub push / repo creation
   listAllFilesWithContent(workspaceId: ObjectId): Promise<WorkspaceFile[]>;
+  deleteNonEnvFilesForWorkspace(workspaceId: ObjectId): Promise<number>
 }

@@ -226,4 +226,14 @@ export class WorkspaceFileRepository implements IWorkspaceFileRepository {
       .toArray();
     return docs as WorkspaceFile[];
   }
+
+  async deleteNonEnvFilesForWorkspace(workspaceId: ObjectId): Promise<number> {
+  await this.init();
+  const result = await this.files.deleteMany({
+    workspaceId,
+    filePath: { $nin: [".env", ".env.local", ".env.development", ".env.production"] },
+  });
+  return result.deletedCount;
+}
+  
 }

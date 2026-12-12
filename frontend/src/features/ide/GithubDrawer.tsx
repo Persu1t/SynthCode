@@ -1,7 +1,7 @@
 // Dark Obsidian slide-over GitHub drawer for the IDE (Connect, Create Repo, Create Branch, Commit & Push)
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { DownloadCloud, ExternalLink, FileDiff, GitBranch, Github, RefreshCw, UploadCloud, X } from 'lucide-react';
+import { DownloadCloud, ExternalLink, FileDiff, GitBranch, Github, Minus, Plus, RefreshCw, UploadCloud, X } from 'lucide-react';
 import { apiGet, apiPost, ApiError } from '@/services/api';
 
 export interface WorkspaceGithubMeta {
@@ -42,13 +42,49 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
     enabled: Boolean(ghStatus?.connected && github),
   });
 
+  // Fetch all branches of the linked GitHub repo for the branch switcher dropdown
+  const { data: branches = [] } = useQuery({
+    queryKey: ['github-branches', workspaceId],
+    queryFn: ({ signal }) =>
+      apiGet<string[]>(`/api/github/workspaces/${workspaceId}/branches`, signal),
+    enabled: Boolean(ghStatus?.connected && github),
+  });
+
   const [repoName, setRepoName] = useState(workspaceName.toLowerCase().replace(/[^a-z0-9-_]/g, '-'));
   const [isPrivate, setIsPrivate] = useState(false);
   const [branchName, setBranchName] = useState('');
   const [commitMessage, setCommitMessage] = useState('');
+  const [stagedPaths, setStagedPaths] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{ text: string; url?: string } | null>(null);
+
+  // Keep stagedPaths pruned to currently changed files
+  useEffect(() => {
+    const valid = new Set((changesData?.changes ?? []).map((c) => c.path));
+    setStagedPaths((prev) => prev.filter((p) => valid.has(p)));
+  }, [changesData]);
+
+  const allChanges = changesData?.changes ?? [];
+  const stagedSet = new Set(stagedPaths);
+  const stagedChanges = allChanges.filter((c) => stagedSet.has(c.path));
+  const unstagedChanges = allChanges.filter((c) => !stagedSet.has(c.path));
+
+  function stageFile(path: string) {
+    setStagedPaths((prev) => (prev.includes(path) ? prev : [...prev, path]));
+  }
+
+  function unstageFile(path: string) {
+    setStagedPaths((prev) => prev.filter((p) => p !== path));
+  }
+
+  function stageAll() {
+    setStagedPaths(allChanges.map((c) => c.path));
+  }
+
+  function unstageAll() {
+    setStagedPaths([]);
+  }
 
   // 1-click GitHub OAuth redirect (returns straight back to this workspace)
   async function handleOAuthConnect() {
@@ -103,7 +139,10 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
       );
       setBranchName('');
       setSuccess({ text: `Switched to new branch "${res.branch}"` });
-      await queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] }),
+        queryClient.invalidateQueries({ queryKey: ['github-branches', workspaceId] }),
+      ]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to create branch');
     } finally {
@@ -113,18 +152,19 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
 
   async function handlePush(e: FormEvent) {
     e.preventDefault();
-    if (!commitMessage.trim()) return;
+    if (!commitMessage.trim() || stagedPaths.length === 0) return;
     setError(null);
     setSuccess(null);
     setBusy(true);
     try {
-      const res = await apiPost<{ commitSha: string; branch: string; compareUrl: string }>(
+      const res = await apiPost<{ commitSha: string; branch: string; fileCount: number; compareUrl: string }>(
         `/api/github/workspaces/${workspaceId}/push`,
-        { commitMessage: commitMessage.trim() },
+        { commitMessage: commitMessage.trim(), paths: stagedPaths },
       );
       setCommitMessage('');
+      setStagedPaths([]);
       setSuccess({
-        text: `Pushed commit ${res.commitSha.slice(0, 7)} to ${res.branch}`,
+        text: `Pushed ${res.fileCount} staged file(s) (${res.commitSha.slice(0, 7)}) to ${res.branch}`,
         url: res.compareUrl,
       });
       await refetchChanges();
@@ -135,14 +175,40 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
     }
   }
 
-  // Pull latest files from GitHub branch into workspace & refresh queries
-  async function handlePull() {
+  // Switch workspace to another GitHub branch
+  async function handleCheckout(targetBranch: string) {
+    if (!targetBranch || targetBranch === github?.branch) return;
     setError(null);
     setSuccess(null);
     setBusy(true);
     try {
+      await apiPost(
+        `/api/github/workspaces/${workspaceId}/checkout?branch=${encodeURIComponent(targetBranch)}`,
+      );
+      setStagedPaths([]);
+      setSuccess({ text: `Switched to branch "${targetBranch}"` });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] }),
+        queryClient.invalidateQueries({ queryKey: ['workspace-file', workspaceId] }),
+        queryClient.invalidateQueries({ queryKey: ['github-branches', workspaceId] }),
+        refetchChanges(),
+      ]);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to switch branch');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Pull latest files from current branch (or explicit sourceBranch like "main") into workspace
+  async function handlePull(sourceBranch?: string) {
+    setError(null);
+    setSuccess(null);
+    setBusy(true);
+    try {
+      const qs = sourceBranch ? `?branch=${encodeURIComponent(sourceBranch)}` : '';
       const res = await apiPost<{ pulledCount: number; branch: string }>(
-        `/api/github/workspaces/${workspaceId}/pull`,
+        `/api/github/workspaces/${workspaceId}/pull${qs}`,
       );
       setSuccess({ text: `Pulled ${res.pulledCount} files from ${res.branch}` });
       await Promise.all([
@@ -265,30 +331,53 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
                   <ExternalLink className="h-3 w-3" />
                 </a>
                 <div className="flex items-center gap-1.5 text-slate-400">
-                  <GitBranch className="h-3.5 w-3.5 text-teal" />
-                  <span>
-                    Branch: <strong className="text-teal-soft">{github.branch}</strong>
-                  </span>
+                  <GitBranch className="h-3.5 w-3.5 shrink-0 text-teal" />
+                  <select
+                    aria-label="Switch GitHub branch"
+                    disabled={busy}
+                    value={github.branch}
+                    onChange={(e) => void handleCheckout(e.target.value)}
+                    className="w-full rounded border border-editor-border bg-editor-raised px-2 py-1 font-mono text-xs font-semibold text-teal-soft focus:border-teal focus:outline-none disabled:opacity-50 cursor-pointer"
+                  >
+                    {(branches.includes(github.branch) ? branches : [github.branch, ...branches]).map(
+                      (b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ),
+                    )}
+                  </select>
                 </div>
               </div>
-              {/* Pull Latest button */}
-              <button
-                type="button"
-                onClick={handlePull}
-                disabled={busy}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-editor-border bg-editor-raised px-2.5 py-1.5 font-semibold text-slate-200 hover:border-teal hover:text-white disabled:opacity-50 cursor-pointer"
-              >
-                <DownloadCloud className="h-3.5 w-3.5 text-teal" />
-                {busy ? 'Syncing...' : `Pull Latest (${github.branch})`}
-              </button>
+              {/* Pull Latest buttons */}
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handlePull()}
+                  disabled={busy}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-editor-border bg-editor-raised px-2.5 py-1.5 font-semibold text-slate-200 hover:border-teal hover:text-white disabled:opacity-50 cursor-pointer"
+                >
+                  <DownloadCloud className="h-3.5 w-3.5 text-teal" />
+                  {busy ? 'Syncing...' : `Pull Latest (${github.branch})`}
+                </button>
+                {github.branch !== 'main' && (
+                  <button
+                    type="button"
+                    onClick={() => void handlePull('main')}
+                    disabled={busy}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-editor-border bg-editor-raised px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:border-indigo-bright hover:text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    <DownloadCloud className="h-3.5 w-3.5 text-indigo-bright" />
+                    Pull from main into {github.branch}
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* VS Code-style File Changes (M / A / D) with click-to-diff */}
-            <div className="space-y-2 border-t border-editor-border pt-4">
+            {/* VS Code-style Staged Changes + Unstaged Changes with +/- and click-to-diff */}
+            <div className="space-y-3 border-t border-editor-border pt-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-white">
-                  Changes ({changesData?.changes.length ?? 0})
-                </h3>
+                <h3 className="font-semibold text-white">Source Control</h3>
                 <button
                   type="button"
                   onClick={() => void refetchChanges()}
@@ -298,42 +387,133 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
                   <RefreshCw className={`h-3.5 w-3.5 ${changesLoading ? 'animate-spin' : ''}`} />
                 </button>
               </div>
+
               {changesLoading ? (
                 <p className="text-slate-500">Checking diff against {github.branch}...</p>
-              ) : !changesData || changesData.changes.length === 0 ? (
+              ) : allChanges.length === 0 ? (
                 <p className="text-slate-500">Working tree clean — no changes.</p>
               ) : (
-                <div className="max-h-44 space-y-1 overflow-y-auto">
-                  {changesData.changes.map((c) => {
-                    const badge =
-                      c.status === 'added'
-                        ? { letter: 'A', cls: 'text-emerald-400' }
-                        : c.status === 'deleted'
-                          ? { letter: 'D', cls: 'text-red-400' }
-                          : { letter: 'M', cls: 'text-amber-400' };
-                    return (
-                      <button
-                        key={c.path}
-                        type="button"
-                        onClick={() => onOpenDiff?.(c.path)}
-                        title={`View diff for ${c.path}`}
-                        className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left font-mono text-[11px] text-slate-300 hover:bg-white/5 hover:text-white cursor-pointer"
-                      >
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <FileDiff className="h-3 w-3 shrink-0 text-slate-400" />
-                          <span className="truncate">{c.path}</span>
-                        </span>
-                        <span className={`shrink-0 font-bold ${badge.cls}`}>{badge.letter}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <>
+                  {/* Staged Changes */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span className="font-semibold uppercase tracking-wider">
+                        Staged Changes ({stagedChanges.length})
+                      </span>
+                      {stagedChanges.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={unstageAll}
+                          className="text-slate-400 hover:text-white cursor-pointer"
+                        >
+                          Unstage All
+                        </button>
+                      )}
+                    </div>
+                    {stagedChanges.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">Click + below to stage files for commit.</p>
+                    ) : (
+                      <div className="max-h-32 space-y-0.5 overflow-y-auto">
+                        {stagedChanges.map((c) => {
+                          const badge =
+                            c.status === 'added'
+                              ? { letter: 'A', cls: 'text-emerald-400' }
+                              : c.status === 'deleted'
+                                ? { letter: 'D', cls: 'text-red-400' }
+                                : { letter: 'M', cls: 'text-amber-400' };
+                          return (
+                            <div
+                              key={c.path}
+                              className="group flex items-center justify-between gap-1 rounded px-2 py-1 font-mono text-[11px] text-slate-200 hover:bg-white/5"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => onOpenDiff?.(c.path)}
+                                title={`View diff for ${c.path}`}
+                                className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-pointer"
+                              >
+                                <FileDiff className="h-3 w-3 shrink-0 text-teal" />
+                                <span className="truncate">{c.path}</span>
+                              </button>
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => unstageFile(c.path)}
+                                  title="Unstage file"
+                                  className="rounded p-0.5 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                                >
+                                  <Minus className="h-3 w-3" />
+                                </button>
+                                <span className={`font-bold ${badge.cls}`}>{badge.letter}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Unstaged Changes */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span className="font-semibold uppercase tracking-wider">
+                        Changes ({unstagedChanges.length})
+                      </span>
+                      {unstagedChanges.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={stageAll}
+                          className="text-teal-soft hover:text-white cursor-pointer"
+                        >
+                          Stage All
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-36 space-y-0.5 overflow-y-auto">
+                      {unstagedChanges.map((c) => {
+                        const badge =
+                          c.status === 'added'
+                            ? { letter: 'A', cls: 'text-emerald-400' }
+                            : c.status === 'deleted'
+                              ? { letter: 'D', cls: 'text-red-400' }
+                              : { letter: 'M', cls: 'text-amber-400' };
+                        return (
+                          <div
+                            key={c.path}
+                            className="group flex items-center justify-between gap-1 rounded px-2 py-1 font-mono text-[11px] text-slate-300 hover:bg-white/5"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => onOpenDiff?.(c.path)}
+                              title={`View diff for ${c.path}`}
+                              className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-pointer"
+                            >
+                              <FileDiff className="h-3 w-3 shrink-0 text-slate-400" />
+                              <span className="truncate">{c.path}</span>
+                            </button>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => stageFile(c.path)}
+                                title="Stage file"
+                                className="rounded p-0.5 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                              <span className={`font-bold ${badge.cls}`}>{badge.letter}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
               )}
             </div>
 
-            {/* Commit & Push */}
+            {/* Commit & Push (Staged Files Only) */}
             <form onSubmit={handlePush} className="space-y-2.5">
-              <h3 className="font-semibold text-white">Commit &amp; Push</h3>
+              <h3 className="font-semibold text-white">Commit &amp; Push Staged</h3>
               <input
                 type="text"
                 required
@@ -344,11 +524,15 @@ export function GithubDrawer({ workspaceId, workspaceName, github, onOpenDiff, o
               />
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || stagedPaths.length === 0}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-teal px-3 py-2 font-semibold text-white hover:bg-teal-dark disabled:opacity-50 cursor-pointer"
               >
                 <UploadCloud className="h-4 w-4" />
-                {busy ? 'Pushing...' : `Push to ${github.branch}`}
+                {busy
+                  ? 'Pushing...'
+                  : stagedPaths.length > 0
+                    ? `Commit & Push (${stagedPaths.length} staged)`
+                    : 'Stage files to commit'}
               </button>
             </form>
 

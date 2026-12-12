@@ -40,7 +40,10 @@ import type {
   CreateGithubRepoDto,
   PushChangesDto,
 } from "../classes/validators/GithubValidators.js";
-import { decryptGithubToken, encryptGithubToken } from "../utils/githubCrypto.js";
+import {
+  decryptGithubToken,
+  encryptGithubToken,
+} from "../utils/githubCrypto.js";
 import { githubFetch } from "../utils/githubClient.js";
 
 interface RawGithubUser {
@@ -61,7 +64,12 @@ interface RawGithubRepo {
 
 interface GithubTreeResponse {
   sha: string;
-  tree: Array<{ path: string; type: "blob" | "tree"; sha: string; size?: number }>;
+  tree: Array<{
+    path: string;
+    type: "blob" | "tree";
+    sha: string;
+    size?: number;
+  }>;
 }
 
 interface GithubRefResponse {
@@ -100,7 +108,9 @@ export class GithubService implements IGithubService {
     }
     const user = await this.userRepository.findById(new ObjectId(userId));
     if (!user?.githubToken) {
-      throw new BadRequestError("GitHub is not connected. Call POST /api/github/connect first.");
+      throw new BadRequestError(
+        "GitHub is not connected. Call POST /api/github/connect first.",
+      );
     }
     return decryptGithubToken(user.githubToken);
   }
@@ -108,10 +118,15 @@ export class GithubService implements IGithubService {
   private async getOwnedWorkspace(
     userId: string,
     workspaceId: string,
-  ): Promise<{ workspace: Workspaces; workspaceObjectId: ObjectId; ownerObjectId: ObjectId }> {
+  ): Promise<{
+    workspace: Workspaces;
+    workspaceObjectId: ObjectId;
+    ownerObjectId: ObjectId;
+  }> {
     const ownerObjectId = this.parseObjectId(userId, "user ID");
     const workspaceObjectId = this.parseObjectId(workspaceId, "workspace ID");
-    const workspace = await this.workspaceRepository.getWorkspaceById(workspaceObjectId);
+    const workspace =
+      await this.workspaceRepository.getWorkspaceById(workspaceObjectId);
     if (!workspace) throw new NotFoundError("Workspace not found");
     if (!workspace.ownerId || !workspace.ownerId.equals(ownerObjectId)) {
       throw new ForbiddenError("You do not have access to this workspace");
@@ -140,17 +155,26 @@ export class GithubService implements IGithubService {
       state,
     });
 
-    return { url: `https://github.com/login/oauth/authorize?${params.toString()}` };
+    return {
+      url: `https://github.com/login/oauth/authorize?${params.toString()}`,
+    };
   }
 
   // Exchange GitHub OAuth code for access token, encrypt & save, and return frontend redirect URL
-  async handleOAuthCallback(code: string, state: string): Promise<{ redirectUrl: string }> {
+  async handleOAuthCallback(
+    code: string,
+    state: string,
+  ): Promise<{ redirectUrl: string }> {
     const clientId = process.env.GITHUB_CLIENT_ID;
     const clientSecret = process.env.GITHUB_CLIENT_SECRET;
-    const frontendUrl = (process.env.FRONTEND_URL ?? "http://localhost:5173").replace(/\/+$/, "");
+    const frontendUrl = (
+      process.env.FRONTEND_URL ?? "http://localhost:5173"
+    ).replace(/\/+$/, "");
 
     if (!clientId || !clientSecret) {
-      throw new BadRequestError("GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET not configured");
+      throw new BadRequestError(
+        "GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET not configured",
+      );
     }
 
     let userId: string;
@@ -159,7 +183,11 @@ export class GithubService implements IGithubService {
       const decoded = jwt.verify(state, getJwtSecret(), {
         algorithms: ["HS256"],
       }) as JwtPayload & { returnTo?: string; type?: string };
-      if (typeof decoded === "string" || decoded.type !== "github_oauth" || !decoded.sub) {
+      if (
+        typeof decoded === "string" ||
+        decoded.type !== "github_oauth" ||
+        !decoded.sub
+      ) {
         throw new Error("Invalid state");
       }
       userId = decoded.sub;
@@ -170,18 +198,21 @@ export class GithubService implements IGithubService {
       throw new UnauthorizedError("Invalid or expired GitHub OAuth state");
     }
 
-    const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
+    const tokenRes = await fetch(
+      "https://github.com/login/oauth/access_token",
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code,
+        }),
       },
-      body: JSON.stringify({
-        client_id: clientId,
-        client_secret: clientSecret,
-        code,
-      }),
-    });
+    );
 
     const tokenData = (await tokenRes.json()) as {
       access_token?: string;
@@ -191,7 +222,9 @@ export class GithubService implements IGithubService {
 
     if (!tokenData.access_token) {
       throw new BadRequestError(
-        tokenData.error_description || tokenData.error || "Failed to exchange GitHub OAuth code",
+        tokenData.error_description ||
+          tokenData.error ||
+          "Failed to exchange GitHub OAuth code",
       );
     }
 
@@ -200,7 +233,10 @@ export class GithubService implements IGithubService {
     return { redirectUrl: `${frontendUrl}${returnTo}${sep}github=connected` };
   }
 
-  async connectGithub(userId: string, rawToken: string): Promise<GithubStatusResponse> {
+  async connectGithub(
+    userId: string,
+    rawToken: string,
+  ): Promise<GithubStatusResponse> {
     const token = rawToken.trim();
     const ghUser = await githubFetch<RawGithubUser>(token, "/user");
     const encrypted = encryptGithubToken(token);
@@ -215,11 +251,32 @@ export class GithubService implements IGithubService {
   }
 
   async getStatus(userId: string): Promise<GithubStatusResponse> {
-    const user = await this.userRepository.findById(this.parseObjectId(userId, "user ID"));
+    const user = await this.userRepository.findById(
+      this.parseObjectId(userId, "user ID"),
+    );
     return {
       connected: Boolean(user?.githubToken),
       username: user?.githubUsername ?? null,
     };
+  }
+
+  async getBranchesOfRepo(
+    userId: string,
+    workspaceId: string,
+  ): Promise<string[]> {
+    const token = await this.getDecryptedToken(userId);
+    const { workspace } = await this.getOwnedWorkspace(userId, workspaceId);
+    if (!workspace.github) {
+      throw new BadRequestError(
+        "Workspace is not linked to a GitHub repository",
+      );
+    }
+    const { owner, repo } = workspace.github;
+    const branches = await githubFetch<Array<{ name: string }>>(
+      token,
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches`,
+    );
+    return branches.map((b) => b.name);
   }
 
   async createBranch(
@@ -228,9 +285,14 @@ export class GithubService implements IGithubService {
     dto: CreateBranchDto,
   ): Promise<CreateBranchResponse> {
     const token = await this.getDecryptedToken(userId);
-    const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(userId, workspaceId);
+    const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(
+      userId,
+      workspaceId,
+    );
     if (!workspace.github) {
-      throw new BadRequestError("Workspace is not linked to a GitHub repository");
+      throw new BadRequestError(
+        "Workspace is not linked to a GitHub repository",
+      );
     }
 
     const { owner, repo, htmlUrl } = workspace.github;
@@ -254,12 +316,15 @@ export class GithubService implements IGithubService {
       },
     );
 
-    await this.workspaceRepository.updateWorkspaceGithubMeta(workspaceObjectId, {
-      owner,
-      repo,
-      branch: branchName,
-      htmlUrl,
-    });
+    await this.workspaceRepository.updateWorkspaceGithubMeta(
+      workspaceObjectId,
+      {
+        owner,
+        repo,
+        branch: branchName,
+        htmlUrl,
+      },
+    );
 
     return {
       branch: branchName,
@@ -277,8 +342,10 @@ export class GithubService implements IGithubService {
     htmlUrl: string,
     workspaceObjectId: ObjectId,
     commitMessage: string,
+    paths?: string[],
   ): Promise<PushChangesResponse> {
-    const files = await this.fileRepository.listAllFilesWithContent(workspaceObjectId);
+    const files =
+      await this.fileRepository.listAllFilesWithContent(workspaceObjectId);
     // Never push .gitkeep or secret .env files to GitHub
     const validFiles = files.filter(
       (f) =>
@@ -286,7 +353,8 @@ export class GithubService implements IGithubService {
         !f.filePath.endsWith("/.gitkeep") &&
         !isEnvSecretFile(f.filePath),
     );
-    if (validFiles.length === 0) {
+    const hasStagedPaths = Array.isArray(paths) && paths.length > 0;
+    if (!hasStagedPaths && validFiles.length === 0) {
       throw new BadRequestError("Workspace has no files to push");
     }
 
@@ -305,39 +373,97 @@ export class GithubService implements IGithubService {
       `${repoBase}/git/commits/${parentCommitSha}`,
     );
 
-    // 3. Create new tree with all workspace files
-    const newTree = await githubFetch<{ sha: string }>(token, `${repoBase}/git/trees`, {
-      method: "POST",
-      body: JSON.stringify({
-        base_tree: parentCommit.tree.sha,
+    // 3. Build tree entries:
+    //    - If staged `paths` are provided: apply ONLY those paths (content for add/modify, sha: null for deletes) on top of base_tree.
+    //    - If no `paths` (initial create-repo push): omit base_tree so the repo matches workspace 1:1 (no stray GitHub README.md).
+    let treeBody: Record<string, unknown>;
+    let committedCount: number;
+
+    if (hasStagedPaths) {
+      const fileMap = new Map(validFiles.map((f) => [f.filePath, f]));
+      const uniquePaths = [
+        ...new Set(
+          paths
+            .map((p) => normalizeWorkspacePath(p))
+            .filter((p): p is string => Boolean(p)),
+        ),
+      ].filter(
+        (p) =>
+          p !== ".gitkeep" && !p.endsWith("/.gitkeep") && !isEnvSecretFile(p),
+      );
+      if (uniquePaths.length === 0) {
+        throw new BadRequestError("No valid staged files to commit");
+      }
+
+      const treeEntries = uniquePaths.map((filePath) => {
+        const file = fileMap.get(filePath);
+        if (file) {
+          return {
+            path: filePath,
+            mode: "100644",
+            type: "blob",
+            content: file.fileContent,
+          };
+        }
+        // Explicitly delete file on GitHub when it no longer exists in the workspace
+        return {
+          path: filePath,
+          mode: "100644",
+          type: "blob",
+          sha: null,
+        };
+      });
+
+      treeBody = { base_tree: parentCommit.tree.sha, tree: treeEntries };
+      committedCount = treeEntries.length;
+    } else {
+      treeBody = {
         tree: validFiles.map((f) => ({
           path: f.filePath,
           mode: "100644",
           type: "blob",
           content: f.fileContent,
         })),
-      }),
-    });
+      };
+      committedCount = validFiles.length;
+    }
+
+    const newTree = await githubFetch<{ sha: string }>(
+      token,
+      `${repoBase}/git/trees`,
+      {
+        method: "POST",
+        body: JSON.stringify(treeBody),
+      },
+    );
 
     // 4. Create commit & update branch ref
-    const newCommit = await githubFetch<{ sha: string }>(token, `${repoBase}/git/commits`, {
-      method: "POST",
-      body: JSON.stringify({
-        message: commitMessage.trim(),
-        tree: newTree.sha,
-        parents: [parentCommitSha],
-      }),
-    });
+    const newCommit = await githubFetch<{ sha: string }>(
+      token,
+      `${repoBase}/git/commits`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          message: commitMessage.trim(),
+          tree: newTree.sha,
+          parents: [parentCommitSha],
+        }),
+      },
+    );
 
-    await githubFetch(token, `${repoBase}/git/refs/heads/${encodeURIComponent(branch)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ sha: newCommit.sha, force: false }),
-    });
+    await githubFetch(
+      token,
+      `${repoBase}/git/refs/heads/${encodeURIComponent(branch)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ sha: newCommit.sha, force: false }),
+      },
+    );
 
     return {
       commitSha: newCommit.sha,
       branch,
-      fileCount: validFiles.length,
+      fileCount: committedCount,
       compareUrl: `${htmlUrl}/compare/${encodeURIComponent(branch)}?expand=1`,
       repoUrl: htmlUrl,
     };
@@ -349,7 +475,10 @@ export class GithubService implements IGithubService {
     dto: PushChangesDto,
   ): Promise<PushChangesResponse> {
     const token = await this.getDecryptedToken(userId);
-    const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(userId, workspaceId);
+    const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(
+      userId,
+      workspaceId,
+    );
     if (!workspace.github) {
       throw new BadRequestError(
         "Workspace is not linked to a GitHub repository. Use create-repo first.",
@@ -357,7 +486,7 @@ export class GithubService implements IGithubService {
     }
 
     const branch = dto.branch?.trim() || workspace.github.branch;
-    return this.commitAndPushTree(
+    return await this.commitAndPushTree(
       token,
       workspace.github.owner,
       workspace.github.repo,
@@ -365,6 +494,7 @@ export class GithubService implements IGithubService {
       workspace.github.htmlUrl,
       workspaceObjectId,
       dto.commitMessage,
+      dto.paths,
     );
   }
 
@@ -374,7 +504,10 @@ export class GithubService implements IGithubService {
     dto: CreateGithubRepoDto,
   ): Promise<CreateGithubRepoResponse> {
     const token = await this.getDecryptedToken(userId);
-    const { workspaceObjectId } = await this.getOwnedWorkspace(userId, workspaceId);
+    const { workspaceObjectId } = await this.getOwnedWorkspace(
+      userId,
+      workspaceId,
+    );
 
     const createdRepo = await githubFetch<RawGithubRepo>(token, "/user/repos", {
       method: "POST",
@@ -391,12 +524,15 @@ export class GithubService implements IGithubService {
     const branch = createdRepo.default_branch || "main";
     const htmlUrl = createdRepo.html_url;
 
-    await this.workspaceRepository.updateWorkspaceGithubMeta(workspaceObjectId, {
-      owner,
-      repo,
-      branch,
-      htmlUrl,
-    });
+    await this.workspaceRepository.updateWorkspaceGithubMeta(
+      workspaceObjectId,
+      {
+        owner,
+        repo,
+        branch,
+        htmlUrl,
+      },
+    );
 
     const pushResult = await this.commitAndPushTree(
       token,
@@ -422,21 +558,26 @@ export class GithubService implements IGithubService {
     return createHash("sha1").update(header).update(buf).digest("hex");
   }
 
-  // Pull latest files from the linked GitHub branch into the workspace
-  async pullLatest(userId: string, workspaceId: string): Promise<PullLatestResponse> {
+  // Pull latest files from the linked GitHub branch (or an explicit sourceBranch like "main") into the workspace
+  async pullLatest(
+    userId: string,
+    workspaceId: string,
+    sourceBranch?: string,
+  ): Promise<PullLatestResponse> {
     const token = await this.getDecryptedToken(userId);
-    const { workspace, workspaceObjectId, ownerObjectId } = await this.getOwnedWorkspace(
-      userId,
-      workspaceId,
-    );
+    const { workspace, workspaceObjectId, ownerObjectId } =
+      await this.getOwnedWorkspace(userId, workspaceId);
     if (!workspace.github) {
-      throw new BadRequestError("Workspace is not linked to a GitHub repository");
+      throw new BadRequestError(
+        "Workspace is not linked to a GitHub repository",
+      );
     }
 
-    const { owner, repo, branch } = workspace.github;
+    const { owner, repo } = workspace.github;
+    const targetBranch = sourceBranch?.trim() || workspace.github.branch;
     const treeRes = await githubFetch<GithubTreeResponse>(
       token,
-      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(targetBranch)}?recursive=1`,
     );
 
     const filteredBlobs = treeRes.tree
@@ -444,7 +585,8 @@ export class GithubService implements IGithubService {
         if (item.type !== "blob") return false;
         const normalized = normalizeWorkspacePath(item.path);
         if (!normalized || shouldIgnorePath(normalized)) return false;
-        if (item.size && item.size > this.uploadConfig.maxFileSizeBytes) return false;
+        if (item.size && item.size > this.uploadConfig.maxFileSizeBytes)
+          return false;
         return true;
       })
       .slice(0, this.uploadConfig.maxFilesPerWorkspace);
@@ -483,7 +625,7 @@ export class GithubService implements IGithubService {
     );
 
     return {
-      branch,
+      branch: targetBranch,
       pulledCount: filesToInsert.length,
       fileCount: stats.fileCount,
       totalBytes: stats.totalBytes,
@@ -491,11 +633,19 @@ export class GithubService implements IGithubService {
   }
 
   // Track added, modified, and deleted files compared against the linked GitHub branch HEAD
-  async getChanges(userId: string, workspaceId: string): Promise<WorkspaceChangesResponse> {
+  async getChanges(
+    userId: string,
+    workspaceId: string,
+  ): Promise<WorkspaceChangesResponse> {
     const token = await this.getDecryptedToken(userId);
-    const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(userId, workspaceId);
+    const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(
+      userId,
+      workspaceId,
+    );
     if (!workspace.github) {
-      throw new BadRequestError("Workspace is not linked to a GitHub repository");
+      throw new BadRequestError(
+        "Workspace is not linked to a GitHub repository",
+      );
     }
 
     const { owner, repo, branch } = workspace.github;
@@ -553,16 +703,24 @@ export class GithubService implements IGithubService {
     filePath: string,
   ): Promise<FileDiffResponse> {
     const token = await this.getDecryptedToken(userId);
-    const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(userId, workspaceId);
+    const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(
+      userId,
+      workspaceId,
+    );
     if (!workspace.github) {
-      throw new BadRequestError("Workspace is not linked to a GitHub repository");
+      throw new BadRequestError(
+        "Workspace is not linked to a GitHub repository",
+      );
     }
 
     const normalized = normalizeWorkspacePath(filePath);
     if (!normalized) throw new BadRequestError("Invalid file path");
 
     const { owner, repo, branch } = workspace.github;
-    const localFile = await this.fileRepository.getFile(workspaceObjectId, normalized);
+    const localFile = await this.fileRepository.getFile(
+      workspaceObjectId,
+      normalized,
+    );
     const newContent = localFile?.fileContent ?? "";
 
     let oldContent = "";
@@ -586,5 +744,113 @@ export class GithubService implements IGithubService {
     else if (oldContent !== newContent) status = "modified";
 
     return { path: normalized, status, oldContent, newContent };
+  }
+
+  async gitCheckoutToBranch(
+    userId: string,
+    workspaceId: string,
+    branch: string,
+  ): Promise<any> {
+    const token = await this.getDecryptedToken(userId);
+    const { workspace, workspaceObjectId } = await this.getOwnedWorkspace(
+      userId,
+      workspaceId,
+    );
+    if (!workspace.github) {
+      throw new BadRequestError(
+        "Workspace is not linked to a GitHub repository",
+      );
+    }
+    const fileChanges = await this.getChanges(userId, workspaceId);
+    if (fileChanges.changes.length > 0) {
+      throw new Error(
+        "409 Please commit the changes to before switching to the new branch",
+      );
+    }
+    const branches = await this.getBranchesOfRepo(userId, workspaceId);
+    const hasBranch = branches.includes(branch);
+    if (hasBranch) {
+      await this.fileRepository.deleteNonEnvFilesForWorkspace(
+        workspaceObjectId,
+      );
+      await this.workspaceRepository.updateWorkspaceGithubMeta(
+        workspaceObjectId,
+        {
+          ...workspace.github,
+          branch,
+        },
+      );
+    }
+    return this.pullLatest(userId, workspaceId);
+  }
+
+  async pullLatestMain(
+    userId: string,
+    workspaceId: string,
+  ): Promise<PullLatestResponse> {
+    const token = await this.getDecryptedToken(userId);
+    const { workspace, workspaceObjectId, ownerObjectId } =
+      await this.getOwnedWorkspace(userId, workspaceId);
+    if (!workspace.github) {
+      throw new BadRequestError(
+        "Workspace is not linked to a GitHub repository",
+      );
+    }
+
+    const { owner, repo } = workspace.github;
+    const treeRes = await githubFetch<GithubTreeResponse>(
+      token,
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${"main"}?recursive=1`,
+    );
+
+    const filteredBlobs = treeRes.tree
+      .filter((item) => {
+        if (item.type !== "blob") return false;
+        const normalized = normalizeWorkspacePath(item.path);
+        if (!normalized || shouldIgnorePath(normalized)) return false;
+        if (item.size && item.size > this.uploadConfig.maxFileSizeBytes)
+          return false;
+        return true;
+      })
+      .slice(0, this.uploadConfig.maxFilesPerWorkspace);
+
+    const maybeFiles = await Promise.all(
+      filteredBlobs.map(async (item) => {
+        const normalized = normalizeWorkspacePath(item.path)!;
+        const blob = await githubFetch<{ content: string }>(
+          token,
+          `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs/${item.sha}`,
+        );
+        const bytes = Buffer.from(blob.content, "base64");
+        if (isBinaryContent(normalized, bytes)) return null;
+
+        return {
+          workspaceId: workspaceObjectId,
+          ownerId: ownerObjectId,
+          filePath: normalized,
+          fileLanguage: inferLanguage(normalized),
+          fileContent: bytes.toString("utf8"),
+          sizeBytes: bytes.byteLength,
+        };
+      }),
+    );
+
+    const filesToInsert = maybeFiles.filter((f) => f !== null);
+    if (filesToInsert.length > 0) {
+      await this.fileRepository.bulkUpsertFiles(filesToInsert);
+    }
+
+    const stats = await this.fileRepository.computeStats(workspaceObjectId);
+    await this.workspaceRepository.updateWorkspaceStats(
+      workspaceObjectId,
+      stats.fileCount,
+      stats.totalBytes,
+    );
+
+    return {
+      pulledCount: filesToInsert.length,
+      fileCount: stats.fileCount,
+      totalBytes: stats.totalBytes,
+    };
   }
 }
